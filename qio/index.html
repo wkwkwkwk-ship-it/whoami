@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>QiO Challenge</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#06301f;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{position:fixed;inset:0}
+#c,#pad{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#pad{pointer-events:none}
+header{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;gap:4px;padding:calc(8px + env(safe-area-inset-top)) 8px 8px;background:linear-gradient(#021c12e6,#021c1200);pointer-events:none}
+header div{text-align:center;min-width:52px}header span{display:block;font-size:10px;opacity:.75;letter-spacing:.06em}header b{font-size:17px;font-variant-numeric:tabular-nums}
+#qc b{color:#ffd83b}
+#info{position:absolute;left:8px;top:calc(56px + env(safe-area-inset-top));background:#04271acc;border:1px solid #ffd83b55;border-radius:12px;padding:7px 10px;font-size:12px;line-height:1.45;pointer-events:none}
+#info b{font-size:20px;color:#ffd83b}
+#wind{position:absolute;right:8px;top:calc(56px + env(safe-area-inset-top));width:74px;background:#04271acc;border:1px solid #ffd83b55;border-radius:12px;padding:6px;text-align:center;font-size:12px;pointer-events:none}
+#arrow{font-size:26px;line-height:1;display:block}
+#msg{position:absolute;left:50%;top:27%;transform:translateX(-50%);background:#000a;border-radius:20px;padding:7px 14px;font-size:13px;white-space:nowrap;display:none;pointer-events:none}
+#big{position:absolute;left:0;right:0;top:20%;text-align:center;font-weight:900;font-style:italic;font-size:64px;color:#ffd83b;text-shadow:0 3px 0 #9a6a00,0 8px 28px #000a;pointer-events:none;display:none}
+footer{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(#021c1200,#021c12e6)}
+footer button{width:52px;height:44px;border-radius:12px;border:0;background:#ffffffe6;color:#06301f;font-size:17px;font-weight:800}
+#club{flex:1;text-align:center;font-size:12px;line-height:1.4;text-shadow:0 1px 3px #000}
+#modal{position:absolute;inset:0;display:none;overflow:auto;padding:14px;background:#021c12b8;z-index:5}
+#card{margin:auto;width:100%;max-width:400px;background:linear-gradient(#0b4a30,#052b1c);border:2px solid #ffd83b;border-radius:20px;padding:16px;text-align:center;box-shadow:0 20px 60px #000a}
+#modal.on{display:flex}
+.logos{display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;border-radius:14px;padding:9px 12px}
+.logos img{height:28px;min-width:0;max-width:31%;object-fit:contain}.logos i{width:1px;height:28px;background:#cdd8d1}
+h1{font-size:30px;font-style:italic;line-height:1.05;margin:12px 0 4px}h1 em{color:#ffd83b;font-style:italic}
+h2{font-size:21px;margin:8px 0;color:#ffd83b}
+p{font-size:13px;line-height:1.5;margin:8px 0}small{font-size:11px;opacity:.8;line-height:1.45;display:block}
+input{width:100%;padding:11px;border-radius:10px;border:0;font-size:15px;text-align:center;margin-top:8px;-webkit-user-select:text;user-select:text}
+.row{display:flex;gap:8px;margin-top:8px}
+.opt{flex:1;border:2px solid #ffffff40;background:#ffffff14;color:#fff;border-radius:12px;padding:9px 6px;font-size:13px;font-weight:700}
+.opt small{font-weight:400;margin-top:2px}.opt.on{border-color:#ffd83b;background:#ffd83b2e}
+.go{display:block;width:100%;margin-top:12px;border:0;border-radius:30px;padding:13px;background:linear-gradient(#ffe25a,#f5b90f);color:#06301f;font-weight:900;font-size:16px}
+.go.ghost{background:transparent;color:#fff;border:2px solid #ffffff55;font-size:13px;padding:10px}
+ul{list-style:none;text-align:left;margin:8px 0}li{font-size:13px;line-height:1.4;padding:6px 0;border-bottom:1px solid #ffffff1c}
+.tiles{display:flex;gap:8px;margin-top:8px}.tile{flex:1;border:1px solid #ffd83b88;border-radius:12px;padding:8px}.tile b{display:block;font-size:19px;color:#ffd83b}.tile span{font-size:11px}
+.note{font-size:11px;opacity:.85;margin:8px 0 0;font-style:italic}
+.cert{position:relative;background:#fffdf3;color:#123b28;border-radius:10px;padding:14px 12px;border:5px double #c99a1d;margin-top:8px;overflow:hidden}
+.cert h3{font-family:Georgia,serif;font-size:17px}.cert b{font-family:Georgia,serif;font-size:20px;display:block;margin:4px 0}.cert p{font-size:12px;margin:3px 0}
+.holes{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin-top:8px}.holes span{border-radius:6px;background:#ffffff18;font-size:10px;padding:4px 0}.holes span.q{background:#ffd83b;color:#06301f;font-weight:900}
+.which{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;margin-top:8px}.which span{width:100%;font-size:12px}.which b{min-width:34px;padding:5px 7px;border-radius:9px;background:#ffd83b;color:#06301f;font-size:17px}
+.total{font-size:34px;font-weight:900;color:#ffd83b;line-height:1.1}
+#brand{position:absolute;left:50%;transform:translateX(-50%);top:calc(52px + env(safe-area-inset-top));display:flex;align-items:center;gap:7px;background:#fffffff2;border-radius:20px;padding:4px 11px;pointer-events:none}
+#brand img{height:15px}#brand i{width:1px;height:14px;background:#bfccc4}
+#info,#map{top:calc(84px + env(safe-area-inset-top))!important}#wind{top:calc(186px + env(safe-area-inset-top))!important;left:8px;right:auto!important}
+#map{position:absolute;right:8px;width:88px;height:132px;border-radius:12px;border:2px solid #ffd83b;background:#0d3b22}
+#strip{position:absolute;left:8px;right:8px;bottom:calc(64px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(18,1fr);gap:2px}
+#strip span{height:19px;border-radius:4px;background:#04271acc;font-size:9px;line-height:19px;text-align:center}
+#strip span.now{outline:2px solid #fff}#strip span.q{background:#ffd83b;color:#06301f;font-weight:900}#strip span.x{background:#7b8b82}
+#bm{display:block;margin:8px auto 0;border-radius:12px;max-width:100%;position:static;width:auto;height:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{border-bottom:1px solid #ffffff22;padding:3px 4px}tr.q td{color:#ffd83b;font-weight:800}
+#reward{position:absolute;left:50%;transform:translateX(-50%);top:calc(82px + env(safe-area-inset-top));min-width:148px;text-align:center;background:#04271ae6;border:1.5px solid #ffd83b;border-radius:14px;padding:4px 10px;pointer-events:none;line-height:1.2}
+#reward span{display:block;font-size:8.5px;letter-spacing:.08em;opacity:.85}#reward b{display:block;font-size:19px;color:#ffd83b}#reward i{display:block;font-style:normal;font-size:9px}
+#reward{max-width:190px}#reward em{font-style:normal;font-weight:900;font-size:11px;color:#ffd83b}
+#reward.bump{animation:bump .7s ease 2}@keyframes bump{50%{transform:translateX(-50%) scale(1.22);background:#7a5a00}}
+#msg{top:31%!important}
+#story{display:block;width:62%;margin:8px auto 0;border-radius:12px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;pointer-events:auto}
+#flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 65%,#fff,#fff0 60%);opacity:0;pointer-events:none}#flash.on{animation:fl .35s ease-out}@keyframes fl{0%{opacity:.85}100%{opacity:0}}
+#info,#map,#wind,#reward,#brand,#strip,footer{transition:opacity .3s}.cine #info,.cine #map,.cine #wind,.cine #reward,.cine #strip,.cine footer{opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="c"></canvas><canvas id="pad"></canvas>
+<header><div><span>HOLE</span><b id="hH">1/18</b></div><div><span>PAR</span><b>3</b></div><div id="qc"><span>QiO</span><b id="hQ">0</b></div><div><span>WAKTU</span><b id="hT">00:00</b></div><div><span>SUARA</span><b id="hM" role="button" style="pointer-events:auto">🔊</b></div></header>
+<div id="brand"></div><div id="reward"></div><div id="info"></div><canvas id="map" width="176" height="264" role="button" aria-label="Peta hole dan green"></canvas><div id="strip" role="button" aria-label="Skorcard"></div>
+<div id="wind"><span id="arrow">↑</span><span id="wtext"></span></div>
+<div id="flash"></div><div id="msg"></div><div id="big"></div>
+<footer><button id="l" aria-label="Arahkan ke kiri">◀</button><div id="club"></div><button id="r" aria-label="Arahkan ke kanan">▶</button></footer>
+<div id="modal"><div id="card"></div></div>
+</div>
+<script src="/qio/three.min.js"></script>
+<script src="/qio/game.js"></script>
+</body>
+</html>
