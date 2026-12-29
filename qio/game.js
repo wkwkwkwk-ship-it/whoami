@@ -324,7 +324,9 @@ const flash=()=>{const e=$("flash");e.classList.remove("on");void e.offsetWidth;
 let ac;function noiseBurst(dur,freq,vol,type,delay){if(muted)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const n=Math.floor(ac.sampleRate*dur),b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,type?1:3);const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type="bandpass";f.frequency.value=freq;f.Q.value=type?.6:3;g.gain.value=vol;s.connect(f).connect(g).connect(ac.destination);s.start(ac.currentTime+(delay||0))}catch(e){}}
 function tone(f,dur,delay,vol){if(muted||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+delay;o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur)}
 /* filtered noise with a moving pitch, and short pitched blips */
-function audio(){ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state=="suspended")ac.resume();return ac}
+function audio(){ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!="running")ac.resume();return ac}
+/* iPhone silences web audio in silent mode unless the page says it is playing media */
+try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
 function sweep(f0,f1,dur,vol,q,type,delay){if(muted||!ac)return;const t=ac.currentTime+(delay||0),n=Math.ceil(ac.sampleRate*dur),b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
  const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();src.buffer=b;f.type=type||"bandpass";f.Q.value=q;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+dur);
  g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(vol,t+dur*(f1>f0?.8:.08));g.gain.exponentialRampToValueAtTime(.001,t+dur);src.connect(f).connect(g).connect(ac.destination);src.start(t)}
@@ -341,7 +343,7 @@ function bgm(){if(!ac||muted||document.hidden||ac.state!="running"){beatAt=0;ret
   if(i==31)blip(320,960,.2,.05*soft,"sine",0,at);
   beat++;beatAt+=E}}
 setInterval(bgm,90);
-for(const ev of["pointerdown","keydown","touchend"])document.addEventListener(ev,()=>{try{audio()}catch(e){}},true);
+for(const ev of["pointerdown","keydown","touchend","click"])document.addEventListener(ev,()=>{try{audio()}catch(e){}},true);
 const sfx={swoosh(){sweep(260,3400,.42,.55,1.3)},
  hit(){sweep(6000,2500,.045,1,.8,"highpass");blip(2300,1500,.06,.5,"square");blip(1150,820,.11,.45,"triangle");blip(190,55,.14,.7,"sine");sweep(3200,500,.8,.3,1.1,"bandpass",.04)},land(sf){noiseBurst(.12,sf=="bunker"?900:380,.4)},water(){noiseBurst(.6,700,.5,1)},lip(){tone(900,.15,0,.2)},
  qio(){noiseBurst(.08,1500,.4);[523,659,784,1047,1319].forEach((f,i)=>tone(f,.5,.12*i,.22));noiseBurst(2.2,1100,.35,1,.3);for(let i=0;i<5;i++)noiseBurst(.3,300+i*90,.5,0,.6+i*.35)}};

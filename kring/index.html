@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Kring Kringan</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0b2b1d;color:#fff;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}
+#app{position:fixed;inset:0;max-width:560px;margin:auto;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;text-align:center}
+header span{display:block;font-size:10px;opacity:.65;letter-spacing:.06em}header b{font-size:17px;font-variant-numeric:tabular-nums}
+#hB{color:#ffd83b}#hM{cursor:pointer}
+#wrap{flex:1;position:relative;min-height:0}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#mm{inset:auto;top:8px;right:8px;width:112px;height:112px;background:#0008;border-radius:12px;pointer-events:none}
+.box{position:absolute;background:#000a;border-radius:12px;padding:7px 10px;pointer-events:none;font-size:12px;line-height:1.35}
+#read{left:8px;top:8px}#read b{display:block;font-size:20px}
+#timer{left:50%;transform:translateX(-50%);top:8px;font-size:30px;font-weight:900;min-width:64px;text-align:center}#timer.hot{color:#ff6b5e;animation:pulse .5s infinite alternate}
+@keyframes pulse{to{transform:translateX(-50%) scale(1.18)}}
+#msg{left:50%;transform:translateX(-50%);bottom:10px;white-space:nowrap;font-size:13px}
+#big{position:absolute;left:0;right:0;top:26%;text-align:center;font-size:96px;font-weight:900;text-shadow:0 4px 0 #0008;pointer-events:none}
+#big.pop{animation:pop .45s cubic-bezier(.2,2.2,.4,1)}@keyframes pop{from{transform:scale(.2)}}
+#gauge{position:absolute;left:10px;bottom:48px;width:16px;height:190px;background:#0008;border-radius:9px;pointer-events:none}
+#gauge i{position:absolute;left:2px;right:2px;bottom:2px;border-radius:7px;background:linear-gradient(0deg,#ffe04a,#ff7a3a)}
+#gauge u{position:absolute;left:-3px;right:-3px;height:3px;background:#fff}#gauge span{position:absolute;left:22px;white-space:nowrap;font-size:11px;font-weight:700;text-shadow:0 1px 2px #000}
+footer{min-height:96px;padding:8px 10px max(10px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;justify-content:center}
+.row{display:flex;gap:6px;align-items:center;justify-content:center}
+button{background:#f4f1e6;color:#0d2418;border:0;border-radius:12px;padding:11px 13px;font:700 14px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+button.go{background:linear-gradient(#ffe36a,#ffb800);font-size:18px;font-weight:900}button.wide{flex:1}button:disabled{opacity:.4}
+#hitBtn{height:82px;font-size:28px}
+.amt{flex:1;text-align:center}.amt>b{display:block;font-size:24px;color:#ffd83b}.amt>span{display:block;font-size:11px;opacity:.85}
+.players{position:absolute;left:8px;bottom:48px;display:none}
+#modal{position:fixed;inset:0;background:#02120bcc;display:none;align-items:center;justify-content:center;padding:14px;z-index:3}
+#card{background:#f4f1e6;color:#0d2418;border-radius:18px;padding:16px;width:100%;max-width:420px;max-height:94%;overflow:auto;text-align:center}
+#card p{margin:7px 0}#card h1{font-size:34px;font-weight:900;line-height:1}#card h2{font-size:24px;font-weight:900}
+#card input{width:100%;padding:10px;border-radius:10px;border:1px solid #999;font-size:16px;text-align:center;-webkit-user-select:text;user-select:text}
+#card button.main{width:100%;margin-top:8px;background:#17663a;color:#fff;font-size:16px}
+.sw{width:34px;height:34px;border-radius:50%;border:3px solid #fff;padding:0}.sw.on{border-color:#111;transform:scale(1.15)}
+table{width:100%;border-collapse:collapse;margin:8px 0}td{padding:6px 4px;border-bottom:1px solid #0002;text-align:left}td:last-child{text-align:right;font-weight:800}tr.me{background:#ffe98a}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
+.fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2}.fx i{position:absolute;top:-8%;font-style:normal;font-size:26px;animation:fall 2.4s linear both}
+@keyframes fall{to{transform:translateY(115vh) rotate(520deg)}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><div><span>HOLE</span><b id="hH">1/18</b></div><div><span>SALDO</span><b id="hB"></b></div><div><span>BET</span><b id="hT">-</b></div><div><span>SUARA</span><b id="hM" role="button" aria-label="Suara">🔊</b></div></header>
+<div id="wrap"><canvas id="c"></canvas><canvas id="mm" width="224" height="224"></canvas><div id="read" class="box"></div><div id="timer" class="box"></div><div id="gauge"></div><div id="big"></div><div id="msg" class="box"></div></div>
+<footer id="foot"></footer>
+</div>
+<div id="modal"><div id="card"></div></div>
+<script src="/kring/three.min.js"></script>
+<script src="/kring/peerjs.min.js"></script>
+<script src="/kring/game.js"></script>
+<script src="/games/nav.js"></script>
+</body>
+</html>

@@ -1,16 +1,60 @@
 {
   "trailingSlash": false,
   "redirects": [
-    { "source": "/index.html",       "destination": "/",            "permanent": true },
-    { "source": "/blog.html",        "destination": "/blog",        "permanent": true },
-    { "source": "/blog/menyelaraskan-sales-engineering-startup-tech.html", "destination": "/blog/menyelaraskan-sales-engineering-startup-tech", "permanent": true },
-    { "source": "/blog/:slug.html",  "destination": "/blog/:slug",  "permanent": true }
+    {
+      "source": "/index.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/blog.html",
+      "destination": "/blog",
+      "permanent": true
+    },
+    {
+      "source": "/blog/menyelaraskan-sales-engineering-startup-tech.html",
+      "destination": "/blog/menyelaraskan-sales-engineering-startup-tech",
+      "permanent": true
+    },
+    {
+      "source": "/blog/:slug.html",
+      "destination": "/blog/:slug",
+      "permanent": true
+    }
   ],
   "rewrites": [
-    { "source": "/blog",       "destination": "/blog.html"       },
-    { "source": "/blog/:slug", "destination": "/blog/:slug.html" },
-    { "source": "/404",        "destination": "/404.html"        },
-    { "source": "/qio",        "destination": "/qio/index.html"  }
+    {
+      "source": "/blog",
+      "destination": "/blog.html"
+    },
+    {
+      "source": "/blog/:slug",
+      "destination": "/blog/:slug.html"
+    },
+    {
+      "source": "/404",
+      "destination": "/404.html"
+    },
+    {
+      "source": "/qio",
+      "destination": "/qio/index.html"
+    },
+    {
+      "source": "/games",
+      "destination": "/games/index.html"
+    },
+    {
+      "source": "/golf",
+      "destination": "/golf/index.html"
+    },
+    {
+      "source": "/putt",
+      "destination": "/putt/index.html"
+    },
+    {
+      "source": "/kring",
+      "destination": "/kring/index.html"
+    }
   ],
   "headers": [
     {
@@ -18,7 +62,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' https://www.googletagmanager.com https://www.instagram.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.instagram.com https://*.cdninstagram.com https://www.google-analytics.com https://*.doubleclick.net; font-src 'self'; connect-src 'self' https://formspree.io https://www.google-analytics.com https://analytics.google.com https://stats.g.doubleclick.net https://region1.google-analytics.com https://challenges.cloudflare.com; frame-src https://www.instagram.com https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self' https://www.googletagmanager.com https://www.instagram.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.instagram.com https://*.cdninstagram.com https://www.google-analytics.com https://*.doubleclick.net; font-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://formspree.io https://www.google-analytics.com https://analytics.google.com https://stats.g.doubleclick.net https://region1.google-analytics.com https://challenges.cloudflare.com; frame-src https://www.instagram.com https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
         },
         {
           "key": "X-Content-Type-Options",

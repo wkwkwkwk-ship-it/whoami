@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Golf 18 Hole</title>
+<meta name="claude:search" content="A 3D golf game in English with a full 18-hole, par 72 course. Swipe sideways to aim, pull down and release to hit, choose clubs, avoid water and bunkers, deal with wind, and keep a scorecard.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0f2a1a;color:#fff;font:14px system-ui,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;max-width:560px;margin:auto;user-select:none;-webkit-user-select:none}
+header,footer{padding:8px 10px;background:#0f2a1a}
+header{display:flex;justify-content:space-between;gap:6px}
+header b{display:block;font-size:17px}
+header span{opacity:.7;font-size:11px}
+#wrap{flex:1;position:relative;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#mm{position:absolute;inset:auto;top:8px;right:8px;width:104px;height:142px;background:#0007;border-radius:10px;pointer-events:none}
+#side{position:absolute;top:8px;left:8px;background:#0007;border-radius:10px;padding:6px 8px;pointer-events:none;max-width:150px}
+#side b{font-size:18px;display:block}#side span{font-size:11px;opacity:.85;display:block}
+#wv{display:flex;align-items:center;gap:6px;margin-top:4px}#wa{display:inline-block;font-style:normal;font-size:30px;color:#ffe04a;line-height:1}#wn{font-style:normal;font-weight:700}
+#banner{position:absolute;top:38%;left:0;right:0;text-align:center;pointer-events:none;opacity:0;transition:opacity .4s;text-shadow:0 2px 8px #000}
+#banner small{display:block;letter-spacing:2px}#banner b{font-size:26px}
+#putt{display:none;position:absolute;left:8px;bottom:46px;background:#000a;border-radius:10px;padding:8px 10px;pointer-events:none;font-size:12px}#putt b{font-size:19px}
+#meter{display:none;position:absolute;right:10px;bottom:46px;width:22px;height:42%;background:#0008;border:2px solid #fff;border-radius:8px;pointer-events:none}
+#fill{position:absolute;bottom:0;left:0;right:0;background:#ffe04a;border-radius:5px}#mark{position:absolute;right:24px;transform:translateY(50%);font-size:18px}#pv{position:absolute;top:-22px;right:0;white-space:nowrap;font-weight:700;text-shadow:0 1px 4px #000}
+#lie{display:none;position:absolute;left:8px;right:8px;bottom:42px;background:#7a4a00e8;border-radius:10px;padding:6px 10px;font-size:12px;text-align:center;pointer-events:none}
+#drop{display:none;position:absolute;inset:0;background:#0f2a1af2;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;text-align:center;z-index:1}
+#dc{position:static;width:min(100%,56vh);height:auto;aspect-ratio:1;border-radius:12px}button:disabled{opacity:.4}
+.row{display:flex;gap:6px;justify-content:center;margin:6px 0}#card .row button,#card .set{background:#e4e0d0;color:#0f2a1a;border:2px solid transparent}
+#card .set{display:block;width:100%;margin:5px 0;text-align:left}#card .set small{display:block;font-weight:400}#card .row button{font-size:24px;padding:6px 12px}
+#card button.on{border-color:#1d6b3a;background:#cde8c4}#name{width:100%;padding:9px;border-radius:8px;border:1px solid #888;font-size:16px;text-align:center}
+.m{display:inline-block;min-width:17px;line-height:17px;font-weight:700}
+.m.bd{border:1.5px solid #c62828;border-radius:50%;color:#c62828}.m.eg{border:4px double #c62828;border-radius:50%;color:#c62828;line-height:13px}
+.m.ace{background:#f2b705;border-radius:50%;color:#000}.m.bg{border:1.5px solid #1b4f9c;color:#1b4f9c}.m.db{border:4px double #1b4f9c;color:#1b4f9c;line-height:13px}.key{font-size:11px}
+.fx{position:fixed;inset:0;overflow:hidden;pointer-events:none}.fx i{position:absolute;top:105%;font-style:normal;font-size:28px;animation:rise 2s ease-out 2 both;opacity:.85}
+.fx.down i{top:-10%;animation-name:fall}@keyframes rise{to{transform:translateY(-120vh) rotate(360deg)}}@keyframes fall{to{transform:translateY(120vh)}}
+.sc{font-size:34px;font-weight:900;margin:4px 0;animation:pop .6s cubic-bezier(.2,2,.4,1) both,glow 1.2s .6s infinite alternate}
+.sc.ace,.sc.eagle{color:#c77700}.sc.birdie{color:#c62828}.sc.par{color:#1d6b3a}.sc.bogey,.sc.worse{color:#1b4f9c}
+.hero{animation:hop .7s 3 alternate}@keyframes pop{from{transform:scale(0) rotate(-20deg)}}@keyframes glow{to{transform:scale(1.08)}}@keyframes hop{50%{transform:translateY(-10px)}}
+#card{position:relative;z-index:1}
+#card .row{flex-wrap:wrap}#card .row button.av{padding:4px;font-size:11px}.av small{display:block}#card .row button.sw{width:30px;height:30px;padding:0;border-radius:50%;border:3px solid #fff}#card .row button.sw.on{border-color:#111;transform:scale(1.15)}
+#msg{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:#000a;padding:6px 12px;border-radius:20px;white-space:nowrap;pointer-events:none;font-size:13px}
+footer{display:flex;gap:8px;align-items:center;justify-content:space-between;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+button{background:#f4f1e6;color:#0f2a1a;border:0;border-radius:10px;padding:10px 14px;font-weight:700;font-size:14px}
+#club{flex:1;text-align:center}
+#modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;padding:14px;z-index:2}
+#card{background:#f4f1e6;color:#0f2a1a;border-radius:14px;padding:16px;width:100%;max-width:420px;max-height:92%;overflow:auto;text-align:center}
+#card h2{margin-bottom:8px}
+#card p{margin:6px 0}
+table{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px}
+td,th{border:1px solid #0f2a1a33;padding:3px 1px}
+#card button{background:#1d6b3a;color:#fff;margin:6px 3px 0}
+</style>
+</head>
+<body>
+<header>
+<div><span>HOLE</span><b id="hH"></b></div>
+<div><span>PAR</span><b id="hP"></b></div>
+<div><span>TO PIN</span><b id="hD"></b></div>
+<div hidden><b id="hW"></b></div>
+<div><span>STROKES</span><b id="hS"></b></div>
+<div><span>SCORE</span><b id="hT"></b></div>
+</header>
+<div id="wrap"><canvas id="c"></canvas><canvas id="mm" width="220" height="300"></canvas><div id="msg"></div><div id="side"><b id="tm">00:00</b><span id="nm"></span><div id="wv"><i id="wa">➤</i><em id="wn"></em></div></div><div id="banner"></div><div id="putt"></div><div id="meter"><div id="fill"></div><div id="mark">⛳</div><span id="pv"></span></div><div id="lie"></div><div id="drop"><p id="dt"></p><canvas id="dc" width="480" height="480"></canvas><p id="dm"></p><div><button id="dz">Zoom out</button> <button id="dok">Drop here</button> <button id="dx">Back</button></div></div></div>
+<footer><button id="prev" aria-label="Longer club">◀</button><div id="club"></div><button id="next" aria-label="Shorter club">▶</button><button id="sc">Card</button></footer>
+<div id="modal"><div id="card"></div></div>
+<script src="/golf/three.min.js"></script>
+<script src="/golf/game.js"></script>
+<script src="/games/nav.js"></script>
+</body>
+</html>
