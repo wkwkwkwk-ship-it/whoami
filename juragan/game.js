@@ -21,13 +21,14 @@ const CORNERS = [
  ['start','START','🏁'],['jail','PENJARA','🚔'],['showroom','SHOWROOM','🏬'],
  ['free','PARKIR BEBAS','🅿️'],['stage','PANGGUNG KUIS','🎤'],['gojail','MASUK PENJARA','👮']];
 const SIDES = ['CCDCQCCTCC','CCACKCQCCC','CUCCDQCACC','CCKCQCACDC','CUCKCQCCAC','CCKQCTCDCC'];
-const AIR = [['Bandara Kualanamu','✈️'],['Pelabuhan Tanjung Perak','⚓'],['Pelabuhan Soekarno-Hatta','⚓'],['Bandara Ngurah Rai','✈️']];
+// urut sesuai papan, masing-masing di sebelah kotanya: [nama, ikon, kota]
+const AIR = [['Bandara Depati Amir','✈️','Pangkalpinang'],['Pelabuhan Pantoloan','⚓','Palu'],['Pelabuhan Sorong','⚓','Sorong'],['Bandara Komodo','✈️','Labuan Bajo']];
 const UTIL = [['Listrik Nusantara','⚡'],['Air Bersih','💧']];
 const BOARD = (()=>{const b=[];let c=0,a=0,u=0,t=0;
  for(let s=0;s<6;s++){const k=CORNERS[s];b.push({type:k[0],name:k[1],icon:k[2]});
   for(const ch of SIDES[s]){
    if(ch=='C'){const x=CITY[c++];b.push({type:'city',name:x[0],group:x[1],price:GROUPS[x[1]][1],fest:x[2],lon:x[3],lat:x[4]});}
-   else if(ch=='A'){const x=AIR[a++];b.push({type:'air',name:x[0],icon:x[1],price:150});}
+   else if(ch=='A'){const x=AIR[a++];b.push({type:'air',name:x[0],icon:x[1],loc:x[2],price:150});}
    else if(ch=='U'){const x=UTIL[u++];b.push({type:'util',name:x[0],icon:x[1],price:100});}
    else if(ch=='K')b.push({type:'chance',name:'Kesempatan',icon:'❓'});
    else if(ch=='D')b.push({type:'fund',name:'Dana Umum',icon:'🎁'});
@@ -235,6 +236,11 @@ function walk(G,steps){const P=G.players[G.turn],from=P.pos,to=((from+steps)%N+N
 function passStart(G,P){P.lap++;P.cash+=SALARY;log(G,`${P.name} lewat START, +${SALARY}.`);}
 // kendaraan hanya ditawarkan saat melewati START
 function arrive(G,passed,mult){const c=upCost(G,G.turn);if(passed&&c!=null&&G.players[G.turn].cash>=c){G.pend=mult||0;G.phase='vehicle';return;}land(G,mult);}
+// kuis daerah: 3 soal tentang kota yang mau dibeli, tiap jawaban benar memotong harga 10%
+const DISC=10,ASK=3;
+const buyPrice=(G,i=G.players[G.turn].pos)=>Math.round(BOARD[i].price*(100-DISC*(G.dq&&G.dq.tile===i?G.dq.right:0))/100);
+function askCity(G){const q=QUIZ_CITY[BOARD[G.dq.tile].name][G.dq.order[G.dq.step]].split('|'),opts=shuffle(q.slice(1));G._.ans=opts.indexOf(q[1]);
+ G.quiz={q:q[0],opts,kind:'city',step:G.dq.step};G.quizRes=null;G.phase='quiz';}
 function startQuiz(G,kind){
  const hard=kind=='jail',key=hard?'hard':'easy',bank=parseQ(hard?QUIZ_HARD:QUIZ_EASY);
  if(!G._[key].length)G._[key]=shuffle([...bank.keys()]);
@@ -243,7 +249,7 @@ function startQuiz(G,kind){
  G.quiz={q:q[0],opts,kind,reward,penalty};G.quizRes=null;G.phase='quiz';}
 function desc(G,i){const t=BOARD[i],o=owner(G,i);
  if(t.type=='city'){const b=Math.round(t.price/10);return `${t.fest}. Harga ${t.price}, sewa ${b} (grup lengkap ${b*2}), rumah ${b*3}/${b*7}, hotel ${b*12}.`+(o!=null?` Milik ${G.players[o].name}, sewa sekarang ${rentOf(G,i)}.`:' Belum ada pemilik.');}
- if(t.type=='air')return `Harga 150. Sewa 25, 50, 100, 200 sesuai jumlah yang dimiliki.`+(o!=null?` Milik ${G.players[o].name}.`:'');
+ if(t.type=='air')return `${t.icon=='⚓'?'Pelabuhan':'Bandara'} di ${t.loc}. Harga 150. Sewa 25, 50, 100, 200 sesuai jumlah yang dimiliki.`+(o!=null?` Milik ${G.players[o].name}.`:'');
  if(t.type=='util')return `Harga 100. Sewa 4× dadu, atau 10× kalau punya dua.`+(o!=null?` Milik ${G.players[o].name}.`:'');
  return {start:`Lewat atau berhenti di sini dapat ${SALARY} dan bisa beli kendaraan.`,jail:'Hanya lewat. Santai saja.',showroom:'Dapat voucher diskon 50% untuk beli kendaraan saat lewat START.',free:'Istirahat. Tidak terjadi apa-apa.',stage:'Kuis hadiah dobel: benar +100, salah -50.',gojail:'Langsung ke penjara.',chance:'Ambil kartu Kesempatan.',fund:'Ambil kartu Dana Umum.',tax:`Bayar ${t.price} ke bank.`,quiz:'10 detik. Benar +50, salah atau telat -25.'}[t.type];}
 function land(G,mult){
@@ -251,7 +257,7 @@ function land(G,mult){
  pop(G,t.name,desc(G,i),t.icon||'🏙️',t.type=='city'?GROUPS[t.group][0]:null);
  if(['city','air','util'].includes(t.type)){
   const o=owner(G,i);
-  if(o==null){if(!P.lap){G.pop.text='Putaran pertama belum bisa beli. Lewati START dulu. '+(t.fest||'');return after(G);}if(P.cash>=t.price){G.phase='buy';return;}startAuction(G,i);return;}
+  if(o==null){if(!P.lap){G.pop.text='Putaran pertama belum bisa beli. Lewati START dulu. '+(t.fest||'');return after(G);}G.dq=t.type=='city'?{tile:i,step:0,right:0,order:shuffle([0,1,2])}:null;if(P.cash>=t.price*(100-(G.dq?DISC*ASK:0))/100){G.phase='buy';return;}startAuction(G,i);return;}
   if(o!==p){let r=rentOf(G,i,G.dice?G.dice[0]+G.dice[1]:7);if(mult)r*=mult;charge(G,p,r,o);log(G,`${P.name} bayar sewa ${r} ke ${G.players[o].name} (${t.name}).`);G.pop.text=`Bayar sewa ${r} ke ${G.players[o].name}. ${t.fest||''}`;}
   return after(G);}
  if(t.type=='tax'){charge(G,p,t.price);log(G,`${P.name} bayar pajak ${t.price}.`);return after(G);}
@@ -287,6 +293,9 @@ function auctionCheck(G){const a=G.auction;const rest=alive(G).filter(i=>!a.pass
 function quizAnswer(G,choice){
  const p=G.turn,P=G.players[p],q=G.quiz,ok=choice===G._.ans,right=q.opts[G._.ans];
  G.quizRes={n:G.seq,ok,choice,correct:G._.ans};G.quiz=null;
+ if(q.kind=='city'){const d=G.dq;d.step++;if(ok)d.right++;
+  if(ok)pop(G,'Benar!',`Diskon jadi ${d.right*DISC}%.`,'🎉');else pop(G,choice==null?'Waktu habis':'Salah',`Jawaban: ${right}.`,'😅');
+  if(d.step<ASK)askCity(G);else{log(G,`🎓 ${P.name} benar ${d.right} dari ${ASK}, diskon ${d.right*DISC}%.`);G.phase='buy';}return;}
  if(q.kind=='jail'){if(ok){P.jail=0;log(G,`🎓 ${P.name} bebas lewat kuis.`);pop(G,'Bebas!','Jawaban benar. Silakan lempar dadu.','🎉');}else pop(G,'Belum beruntung',`Jawaban benar: ${right}.`,'😅');G.phase='roll';return;}
  if(ok){P.cash+=q.reward;log(G,`🎯 ${P.name} benar, +${q.reward}.`);pop(G,'Benar!',`+${q.reward}`,'🎉');}
  else{charge(G,p,q.penalty);log(G,`🎯 ${P.name} salah, -${q.penalty}.`);pop(G,choice==null?'Waktu habis':'Salah',`-${q.penalty}. Jawaban: ${right}.`,'😅');}
@@ -315,11 +324,13 @@ function act(G,seat,m){
   case 'payJail': if(!mine||ph!='roll'||!P.jail||P.cash<FINE)return false; P.cash-=FINE;P.jail=0;log(G,`${P.name} bayar ${FINE} dan bebas.`);break;
   case 'cardJail': if(!mine||ph!='roll'||!P.jail||!P.cards)return false; P.cards--;P.jail=0;log(G,`${P.name} pakai kartu bebas.`);break;
   case 'quizJail': if(!mine||ph!='roll'||!P.jail||P.jailAsked)return false; P.jailAsked=true;G.seq++;startQuiz(G,'jail');return true;
-  case 'buy': {if(!mine||ph!='buy'||P.cash<BOARD[P.pos].price)return false;const t=BOARD[P.pos];P.cash-=t.price;G.props[P.pos]={o:seat,h:0};log(G,`🏠 ${P.name} beli ${t.name} (${t.price}).`);G.seq++;after(G);return true;}
+  case 'buy': {const c=buyPrice(G);if(!mine||ph!='buy'||P.cash<c)return false;const t=BOARD[P.pos];P.cash-=c;G.props[P.pos]={o:seat,h:0};log(G,`🏠 ${P.name} beli ${t.name} (${c}${c<t.price?', diskon '+G.dq.right*DISC+'%':''}).`);G.seq++;after(G);return true;}
+  case 'quizCity': if(!mine||ph!='buy'||!G.dq||G.dq.step)return false; G.seq++;askCity(G);return true;
   case 'skip': if(!mine||ph!='buy')return false; G.seq++;startAuction(G,P.pos);return true;
   case 'bid': {const a=G.auction;if(ph!='auction'||a.passed.includes(seat)||a.high===seat||![10,50].includes(m.inc))return false;const nb=a.bid+m.inc;if(nb>P.cash)return false;a.bid=nb;a.high=seat;G.seq++;auctionCheck(G);return true;}
   case 'pass': {const a=G.auction;if(ph!='auction'||a.passed.includes(seat)||a.high===seat)return false;a.passed.push(seat);G.seq++;auctionCheck(G);return true;}
-  case 'answer': if(!mine||ph!='quiz')return false; G.seq++;quizAnswer(G,m.choice);return true;
+  case 'answer': if(!mine||ph!='quiz'||(G.quiz.kind=='city'&&m.choice!=null&&m.s!==G.quiz.step))return false; // s: ketukan dobel tidak menjawab soal berikutnya
+    G.seq++;quizAnswer(G,m.choice);return true;
   case 'end': if(!mine||ph!='end')return false; G.seq++; if(G.again&&!P.jail){G.phase='roll';G.again=false;G.dice=null;}else nextTurn(G);return true;
   case 'build': if(!manage||ph=='debt'||!okTile||!canBuild(G,seat,i))return false; P.cash-=buildCost(i);G.props[i].h++;log(G,`🏗️ ${P.name} bangun di ${BOARD[i].name}.`);break;
   case 'sellB': if(!manage||!okTile||!canSellB(G,seat,i))return false; sellBuilding(G,seat,i);break;
@@ -361,11 +372,12 @@ function botAct(G,s){
  const P=G.players[s],ph=G.phase,a=m=>act(G,s,m);
  if(ph=='auction'){const i=G.auction.tile,max=Math.min(value(G,s,i),P.cash-60);const inc=G.auction.bid+50<=max*0.8?50:10;return G.auction.bid+inc<=max?a({type:'bid',inc}):a({type:'pass'});}
  if(ph=='trade'){const t=G.trade,q=BOARD[t.tile];const need=q.price*(q.type=='city'&&groupTiles(q.group).filter(k=>owner(G,k)===t.from).length==groupTiles(q.group).length-1?2.5:1.6);return a({type:t.amount>=need?'accept':'reject'});}
- if(ph=='buy'){return a({type:P.cash-BOARD[P.pos].price>=40?'buy':'skip'});}
+ if(ph=='buy'){if(G.dq&&!G.dq.step){G.dq.step=ASK;for(let k=0;k<ASK;k++)if(RNG()<0.55)G.dq.right++;} // bot menjawab sekaligus supaya cepat
+  return a({type:P.cash-buyPrice(G)>=40?'buy':'skip'});}
  if(ph=='bonus'){const base=G.dice[0]+G.dice[1];const score=n=>{const k=(P.pos+n)%N,t=BOARD[k],o=owner(G,k);let sc=P.pos+n>=N?SALARY:0;
    if(o!=null&&o!==s)sc-=rentOf(G,k);else if(o==null&&t.price&&t.type!='tax'&&P.cash>=t.price)sc+=30;if(t.type=='tax')sc-=t.price;if(t.type=='gojail')sc-=60;return sc;};
    return a({type:'bonus',use:score(base+G.dice[2])>=score(base)});}
- if(ph=='quiz'){return a({type:'answer',choice:RNG()<0.55?G._.ans:(G._.ans+1+rint(3))%4});}
+ if(ph=='quiz'){return a({type:'answer',s:G.quiz.step,choice:RNG()<0.55?G._.ans:(G._.ans+1+rint(3))%4});}
  if(ph=='debt')return a({type:'auto'});
  if(ph=='vehicle')return a({type:P.cash-upCost(G,s)>=80?'vehUp':'vehNo'});
  if(ph=='roll'&&P.jail){if(P.cards&&a({type:'cardJail'}))return true;if(!P.jailAsked)return a({type:'quizJail'});if(P.cash>300&&a({type:'payJail'}))return true;}
@@ -652,15 +664,17 @@ function render(){
  if(G.phase=='over'){title=`🏆 ${esc(G.players[G.winner].name)} menang!`;h=G.players.map((p,i)=>i).sort((a,b)=>worth(G,b)-worth(G,a)).map((i,k)=>`<p>${k+1}. ${esc(G.players[i].name)}: ${worth(G,i)}</p>`).join('')+btn('Kembali ke menu',{type:'menu'},'go');}
  else if(G.phase=='auction'){const a=G.auction,t=BOARD[a.tile];title=`🔨 Lelang ${t.name} (harga ${t.price})`;
   h=`<p>${a.high!=null?`Tawaran tertinggi ${a.bid} oleh ${esc(G.players[a.high].name)}`:'Belum ada tawaran'}</p>`+(mine?btn('+10',{type:'bid',inc:10},'go',P.cash<a.bid+10)+btn('+50',{type:'bid',inc:50},'go',P.cash<a.bid+50)+btn('Mundur',{type:'pass'}):'<p class="w">Menunggu penawar lain…</p>');}
- else if(G.phase=='quiz'){const q=G.quiz;title=(q.kind=='jail'?'🎓 Kuis penjara':q.kind=='stage'?'🎤 Panggung Kuis (dobel)':'🎯 Kuis Geografi');
-  h=busy?'<p class="w">Siap-siap…</p>':`<p class="q">${esc(q.q)}</p><div class="opts">${q.opts.map((o,i)=>btn(esc(o),{type:'answer',choice:i},'',!mine)).join('')}</div>`+(mine?'':`<p class="w">${esc(T.name)} sedang menjawab</p>`);}
+ else if(G.phase=='quiz'){const q=G.quiz;title=(q.kind=='city'?`🎓 Kuis ${BOARD[G.dq.tile].name} (${q.step+1}/${ASK}) · diskon ${G.dq.right*DISC}%`:q.kind=='jail'?'🎓 Kuis penjara':q.kind=='stage'?'🎤 Panggung Kuis (dobel)':'🎯 Kuis Geografi');
+  h=busy?'<p class="w">Siap-siap…</p>':`<p class="q">${esc(q.q)}</p><div class="opts">${q.opts.map((o,i)=>btn(esc(o),{type:'answer',choice:i,s:q.step},'',!mine)).join('')}</div>`+(mine?'':`<p class="w">${esc(T.name)} sedang menjawab</p>`);}
  else if(G.phase=='trade'){const t=G.trade;title='🤝 Tawaran beli';h=`<p>${esc(G.players[t.from].name)} mau beli <b>${BOARD[t.tile].name}</b> dari ${esc(G.players[t.to].name)} seharga ${t.amount}.</p>`+(mine?btn('Jual',{type:'accept'},'go')+btn('Tolak',{type:'reject'}):'<p class="w">Menunggu jawaban…</p>');}
  else{title=v===G.turn&&!(mode=='local'&&T.bot)?`Giliran ${mode=='local'?esc(T.name):'kamu'}`:`Giliran ${esc(T.name)}`;
   if(!mine)h=`<p class="w">${busy?'Bergerak…':'Sambil menunggu, pantau papan.'}</p>`;
   else if(G.phase=='roll'){h=btn('🎲 Kocok dadu',{type:'shake'},'go big');if(P.jail)h+=btn('Bayar 50',{type:'payJail'},'',P.cash<50)+(P.cards?btn('Pakai kartu',{type:'cardJail'}):'')+(P.jailAsked?'':btn('Kuis sulit',{type:'quizJail'}));}
   else if(G.phase=='bonus'){const a=d[0]+d[1];h=`<p>${VEH[P.veh].icon} Dadu kendaraan: ${d[2]}. Mau dipakai?</p>`+[[false,a],[true,a+d[2]]].filter((x,i)=>i==0||d[2]>0).map(([u,n])=>{const k=(P.pos+n)%BOARD.length,t=BOARD[k],o=owner(G,k);return btn(`Maju ${n}<small>${t.name}${o!=null&&o!=v?' · sewa '+rentOf(G,k):o==null&&t.price&&t.type!='tax'?' · harga '+t.price:''}</small>`,{type:'bonus',use:u},'go');}).join('');}
   else if(G.phase=='vehicle'){const n=VEH[P.veh+1],c=upCost(G,v);h=`<p>Kamu lewat START. Mau ${P.veh?'upgrade ke':'beli'} ${n.icon} ${n.name}?</p><p class="w">Dadu bonus: ${n.faces.join(' ')}</p>`+btn(`Beli (${c})`,{type:'vehUp'},'go big')+btn('Nanti saja',{type:'vehNo'});}
-  else if(G.phase=='buy'){const t=BOARD[P.pos];h=btn(`Beli ${t.name} (${t.price})`,{type:'buy'},'go big',P.cash<t.price)+btn('Tidak, lelang',{type:'skip'});}
+  else if(G.phase=='buy'){const t=BOARD[P.pos];const c=buyPrice(G),q=G.dq;
+   h=(q&&q.step?`<p>Benar ${q.right} dari ${ASK}. ${q.right?`Diskon ${q.right*DISC}%, harga ${t.price} jadi <b>${c}</b>.`:'Belum dapat diskon.'}</p>`:'')+(q&&!q.step?`<p>${P.cash<c?`Uangmu belum cukup. `:''}Jawab ${ASK} soal tentang ${t.name}, tiap benar diskon ${DISC}%.</p>`:'')
+   +btn(`Beli ${t.name} (${c})`,{type:'buy'},'go big',P.cash<c)+(q&&!q.step?btn(`🎓 Kuis daerah (diskon s.d. ${DISC*ASK}%)`,{type:'quizCity'},'go'):'')+btn('Tidak, lelang',{type:'skip'});}
   else if(G.phase=='debt'){h=`<p>Uangmu kurang ${-P.cash}. Jual aset dulu.</p>`+btn('Jual otomatis',{type:'auto'},'go');}
   else if(G.phase=='end')h=btn(G.again&&!P.jail?'🎲 Kembar! Lempar lagi':'Selesai giliran ➜',{type:'end'},'go big');}
  $('title').innerHTML=title;$('actions').innerHTML=h;
