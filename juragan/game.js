@@ -611,6 +611,7 @@ const seq=(notes,step,dur,type,vol)=>notes.forEach((f,i)=>f&&tone(f,f,dur,type,v
 const SFX={
  rattle:()=>{noise(.05,1500+Math.random()*2500,.35);tone(200+Math.random()*300,120,.05,'triangle',.08);},
  thud:()=>{tone(180,45,.22,'sine',.4);noise(.12,600,.4);},
+ clack:n=>{noise(.035,2600+Math.random()*1200,.55*n);tone(420+Math.random()*160,170,.05,'triangle',.22*n);},
  hop:()=>tone(260+Math.random()*60,620,.11,'sine',.14),
  bike:()=>{tone(1800,1800,.06,'sine',.08);tone(2200,2200,.08,'sine',.08,.07);},
  motor:()=>{tone(70,160,.18,'sawtooth',.1);},
@@ -640,6 +641,7 @@ function sfx(name,a){if(muted||!SFX[name])return;try{SFX[name](a);}catch(e){}}
 const EMOSFX={'😂':'laugh','🔥':'boing','😱':'scream','👏':'clap','💸':'coins','🙏':'ding'};
 
 // MESIN ATURAN (dipegang host)
+const FIRSTDICE=6,HAND=6; // jumlah dadu di putaran pertama, jumlah kartu pilihan
 const START_CASH=50, SALARY=200, FINE=50, N=BOARD.length;
 const COLORS=['#ff5a5f','#2f9bff','#22c55e','#f59e0b','#a855f7','#14b8a6'];
 let RNG=Math.random;
@@ -749,7 +751,7 @@ function desc(G,i){const t=BOARD[i],o=owner(G,i);
  if(t.type=='city'){const b=Math.round(t.price/10);return `${t.fest}. Harga ${t.price}, sewa ${b} (grup lengkap ${b*2}), rumah ${b*3}/${b*7}, hotel ${b*12}.`+(o!=null?` Milik ${G.players[o].name}, sewa sekarang ${rentOf(G,i)}.`:' Belum ada pemilik. Jawab 3 soal untuk diskon sampai 25%.');}
  if(t.type=='air')return `${t.icon=='⚓'?'Pelabuhan':'Bandara'} di ${t.loc}. Harga 150. Sewa 25, 50, 100, 200 sesuai jumlah yang dimiliki.`+(o!=null?` Milik ${G.players[o].name}.`:'');
  if(t.type=='util')return `Harga 100. Sewa 4× dadu, atau 10× kalau punya dua.`+(o!=null?` Milik ${G.players[o].name}.`:'');
- return {start:`Lewat atau berhenti di sini dapat ${SALARY} dan bisa beli kendaraan.`,jail:'Hanya lewat. Santai saja.',showroom:'Dapat voucher diskon 50% untuk beli kendaraan saat lewat START.',free:'Istirahat. Tidak terjadi apa-apa.',stage:'Kuis geografi dengan hadiah dobel.',gojail:'Langsung ke penjara.',chance:'Pilih 1 dari 3 kartu Kesempatan.',fund:'Pilih 1 dari 3 kartu Dana Umum.',tax:`Bayar ${t.price} ke bank.`,quiz:'Jawab soal. Makin susah, hadiahnya makin besar.'}[t.type];}
+ return {start:`Lewat atau berhenti di sini dapat ${SALARY} dan bisa beli kendaraan.`,jail:'Hanya lewat. Santai saja.',showroom:'Dapat voucher diskon 50% untuk beli kendaraan saat lewat START.',free:'Istirahat. Tidak terjadi apa-apa.',stage:'Kuis geografi dengan hadiah dobel.',gojail:'Langsung ke penjara.',chance:'Pilih 1 dari 6 kartu Kesempatan.',fund:'Pilih 1 dari 6 kartu Dana Umum.',tax:`Bayar ${t.price} ke bank.`,quiz:'Jawab soal. Makin susah, hadiahnya makin besar.'}[t.type];}
 function land(G,mult){
  const p=G.turn,P=G.players[p],i=P.pos,t=BOARD[i];
  pop(G,t.name,desc(G,i),t.icon||'🏙️',t.type=='city'?GROUPS[t.group][0]:null);
@@ -767,7 +769,7 @@ function land(G,mult){
  after(G);}
 function drawCard(G,kind){
  const deck=kind=='chance'?CHANCE:FUND;
- G._.hand=[0,1,2].map(()=>deck[draw(G,kind,deck.length)]);G.pick={kind};G.phase='pick';}
+ const ids=new Set();while(ids.size<HAND)ids.add(draw(G,kind,deck.length));G._.hand=[...ids].map(i=>deck[i]);G.pick={kind,n:HAND};G.phase='pick';}
 function pickCard(G,k){
  const kind=G.pick.kind,hand=G._.hand,[text,fx,v]=hand[k],p=G.turn,P=G.players[p],title=kind=='chance'?'Kesempatan':'Dana Umum',icon=kind=='chance'?'❓':'🎁';
  log(G,`${title}: ${text}`);emit(G,{type:'card',kind,p,k,texts:hand.map(c=>c[0])});G.pick=null;G._.hand=null;G.phase='end';
@@ -807,7 +809,7 @@ function quizAnswer(G,choice){
 function upCost(G,p){const P=G.players[p];if(P.veh>=4)return null;const c=VEH[P.veh+1].cost;return P.disc?c/2:c;}
 function doRoll(G){
  const P=G.players[G.turn],a=1+rint(6),b=1+rint(6),v=P.veh?VEH[P.veh].faces[rint(6)]:null;
- const x=P.lap?[]:[1+rint(6),1+rint(6)],c=x.join('+'),sum=a+b+x.reduce((s,n)=>s+n,0);G.dice=[a,b,v,...x];G.rn++;const dbl=a==b;
+ const x=P.lap?[]:Array.from({length:FIRSTDICE-2},()=>1+rint(6)),c=x.join('+'),sum=a+b+x.reduce((s,n)=>s+n,0);G.dice=[a,b,v,...x];G.rn++;const dbl=a==b;
  if(P.jail){
   if(dbl){P.jail=0;log(G,`${P.name} dapat kembar dan bebas.`);}
   else if(P.jail>=3){P.jail=0;charge(G,G.turn,FINE);log(G,`${P.name} bayar ${FINE} dan keluar.`);}
@@ -834,7 +836,7 @@ function act(G,seat,m){
   case 'bid': {const a=G.auction;if(ph!='auction'||a.passed.includes(seat)||a.high===seat||!(a.high==null?[0,1,2,5]:[1,2,5]).includes(m.inc))return false;const nb=a.bid+m.inc;if(nb>P.cash)return false;a.bid=nb;a.high=seat;G.seq++;
     for(const k of alive(G))if(k!==seat&&!a.passed.includes(k)&&G.players[k].cash<nb+1)a.passed.push(k);auctionCheck(G);return true;}
   case 'pass': {const a=G.auction;if(ph!='auction'||a.passed.includes(seat)||a.high===seat)return false;a.passed.push(seat);G.seq++;auctionCheck(G);return true;}
-  case 'pick': if(!mine||ph!='pick'||![0,1,2].includes(m.k))return false; G.seq++;pickCard(G,m.k);return true;
+  case 'pick': if(!mine||ph!='pick'||!Number.isInteger(m.k)||!G._.hand[m.k])return false; G.seq++;pickCard(G,m.k);return true;
   case 'answer': if(!mine||ph!='quiz'||(m.n!=null&&m.n!==G.quiz.n))return false; // n: ketukan dobel tidak menjawab soal berikutnya
     G.seq++;quizAnswer(G,m.choice);return true;
   case 'end': if(!mine||ph!='end')return false; G.seq++; if(G.again&&!P.jail){G.phase='roll';G.again=false;G.dice=null;}else nextTurn(G);return true;
@@ -865,7 +867,7 @@ function timeout(G){
   case 'vehicle': act(G,s,{type:'vehNo'});break;
   case 'buy': act(G,s,{type:'skip'});break;
   case 'quiz': act(G,s,{type:'answer',choice:null});break;
-  case 'pick': act(G,s,{type:'pick',k:rint(3)});break;
+  case 'pick': act(G,s,{type:'pick',k:rint(G._.hand.length)});break;
   case 'auction': G.seq++;endAuction(G);break;
   case 'trade': act(G,G.trade.to,{type:'reject'});break;
   case 'debt': autoRaise(G,s);G.seq++;if(G.players[s].cash<0){bankrupt(G,s);if(!checkEnd(G))nextTurn(G);}else after(G);break;
@@ -881,7 +883,7 @@ function botAct(G,s){
    if((x.high==null?x.bid:x.bid+1)>m[s])return a({type:'pass'});return a({type:'bid',inc:x.high==null?0:x.bid+5<=m[s]?5:x.bid+2<=m[s]?2:1});}
  if(ph=='trade'){const t=G.trade,q=BOARD[t.tile];const need=q.price*(q.type=='city'&&groupTiles(q.group).filter(k=>owner(G,k)===t.from).length==groupTiles(q.group).length-1?2.5:1.6);return a({type:t.amount>=need?'accept':'reject'});}
  if(ph=='buy'){if(!G.disc&&BOARD[P.pos].type=='city'&&RNG()<.6)return a({type:'discQuiz'});return a({type:P.cash-buyPrice(G,P.pos)>=40?'buy':'skip'});}
- if(ph=='pick')return a({type:'pick',k:rint(3)});
+ if(ph=='pick')return a({type:'pick',k:rint(G._.hand.length)});
  if(ph=='bonus'){const base=G.dice[0]+G.dice[1];const score=n=>{const k=(P.pos+n)%N,t=BOARD[k],o=owner(G,k);let sc=P.pos+n>=N?SALARY:0;
    if(o!=null&&o!==s)sc-=rentOf(G,k);else if(o==null&&t.price&&t.type!='tax'&&P.cash>=t.price)sc+=30;if(t.type=='tax')sc-=t.price;if(t.type=='gojail')sc-=60;return sc;};
    return a({type:'bonus',use:score(base+G.dice[2])>=score(base)});}
@@ -1076,22 +1078,72 @@ $('board').addEventListener('pointermove',e=>{const p=touches.get(e.pointerId);i
 for(const ev of ['pointerup','pointercancel'])$('board').addEventListener(ev,e=>{touches.delete(e.pointerId);pinch=0;});
 $('board').addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(380,Math.min(3600,zoom*(e.deltaY>0?1.1:.9)));},{passive:false});
 requestAnimationFrame(frame);
-// ---------- dadu ----------
-const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
-const face=(v,veh)=>veh?`<b>${v}</b>`:[0,1,2,3,4,5,6,7,8].map(k=>`<s${PIPS[v].includes(k)?' class="on"':''}></s>`).join('');
-function cube(v,veh,faces){const set=veh?faces:[1,2,3,4,5,6];return `<div class="cube${veh?' vd':''}">${['f','b','r','l','t','u'].map((c,k)=>`<div class="fc ${c}">${face(k==0?v:set[k],veh)}</div>`).join('')}</div>`;}
+// ---------- dadu 3D ----------
+const DICEMS=1800;
+let D3=null,diceGo=0;
+function dice3D(){
+ if(D3)return D3;
+ const r=new THREE.WebGLRenderer({alpha:true,antialias:true}),s=new THREE.Scene(),cam=new THREE.PerspectiveCamera(33,1.3,.1,60);
+ r.setPixelRatio(Math.min(2,window.devicePixelRatio||1));r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;
+ cam.position.set(0,9.6,4.6);cam.lookAt(0,0,.1);
+ s.add(new THREE.AmbientLight(0xffffff,.62));
+ const L=new THREE.DirectionalLight(0xfff4e0,.62);L.position.set(-4,9,3);L.castShadow=true;L.shadow.mapSize.set(1024,1024);L.shadow.radius=4;L.shadow.bias=-.002;
+ Object.assign(L.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:1,far:25});s.add(L);
+ const fl=new THREE.Mesh(new THREE.PlaneGeometry(30,30),new THREE.ShadowMaterial({opacity:.45}));fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;s.add(fl);
+ // kubus bersudut bulat: titik ditarik ke kubus dalam lalu didorong keluar sejauh RD
+ const g=new THREE.BoxGeometry(1,1,1,12,12,12),p=g.attributes.position,nm=g.attributes.normal,q=new THREE.Vector3(),c=new THREE.Vector3(),h=.5-RD;
+ for(let i=0;i<p.count;i++){q.fromBufferAttribute(p,i);c.copy(q).clampScalar(-h,h);q.sub(c).normalize();nm.setXYZ(i,q.x,q.y,q.z);p.setXYZ(i,c.x+q.x*RD,c.y+q.y*RD,c.z+q.z*RD);}
+ return D3={r,s,cam,g,dice:[],mats:{}};}
+const RD=.13,PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+function dieMat(v,veh){
+ const d=dice3D(),k=(veh?'v':'')+v;if(d.mats[k])return d.mats[k];
+ const map=canvasTex(256,256,x=>{
+  x.fillStyle=veh?'#1f7fe0':'#f8f3e6';x.fillRect(0,0,256,256);
+  if(veh){x.fillStyle='#fff';x.font='900 170px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(v,128,138);return;}
+  for(const n of PIPS[v]){const X=62+n%3*66,Y=62+Math.floor(n/3)*66,R=v==1?38:25,a=x.createRadialGradient(X+R*.25,Y+R*.35,R*.1,X,Y,R); // cekungan: gelap di atas, terang di bawah
+   if(v==1){a.addColorStop(0,'#e2473b');a.addColorStop(1,'#8e1710');}else{a.addColorStop(0,'#4a4a50');a.addColorStop(1,'#0c0c0f');}
+   x.fillStyle='#fff';x.beginPath();x.arc(X+1,Y+3,R+1,0,7);x.fill();x.fillStyle=a;x.beginPath();x.arc(X,Y,R,0,7);x.fill();}});
+ return d.mats[k]=new THREE.MeshPhongMaterial({map,specular:0x555555,shininess:70});}
+// sisi berlawanan selalu berjumlah 7, urutan +x -x +y -y +z -z
+const SIDE=[1,6,2,5,3,4],AXIS=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],UP=[0,1,0];
+function setDice(vals,v,faces){
+ const d=dice3D(),n=vals.length+(v!=null?1:0),rows=n<4?[n]:n==4?[2,2]:n<7?[3,n-3]:[4,n-4],R=Math.random;
+ d.dice.forEach(o=>d.s.remove(o.m));d.dice=[];let i=0;
+ rows.forEach((w,y)=>{for(let x=0;x<w;x++,i++){
+  const veh=i==vals.length,rest=veh?faces.slice():null;if(veh)rest.splice(rest.indexOf(v),1);
+  const m=new THREE.Mesh(d.g,veh?[0,1,2,3,4,5].map(k=>dieMat(k==2?v:rest.pop(),true)):SIDE.map(k=>dieMat(k)));m.castShadow=m.receiveShadow=true;
+  const end=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...UP),(R()-.5)*(veh?.6:1.3));
+  if(!veh)end.multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...AXIS[SIDE.indexOf(vals[i])]),new THREE.Vector3(...UP)));
+  d.s.add(m);d.dice.push({m,end,x:(x-(w-1)/2)*1.62+(R()-.5)*.16,z:(y-(rows.length-1)/2)*1.66+(R()-.5)*.16,ax:new THREE.Vector3(R()-.5,(R()-.5)*.5,R()-.5).normalize(),spin:9+R()*6,late:i*.03+R()*.04,ph:R()*9,hit:0});}});
+ const c=d.r.domElement;$('dicebox').prepend(c);const w=c.clientWidth||300,h=c.clientHeight||240;d.r.setSize(w,h,false);d.cam.aspect=w/h;d.cam.fov=w/h<1.25?33*1.25/(w/h):33;d.cam.updateProjectionMatrix();}
+const BOUNCE=[[0,.3,0],[.3,.58,1],[.58,.76,.34],[.76,.86,.08]];
+function animDice(rolling){
+ const id=++diceGo,t0=performance.now(),d=dice3D(),spin=new THREE.Quaternion();
+ const step=()=>{if(id!==diceGo||!$('dicebox').className)return;const T=(performance.now()-t0)/1000;let hit=0;
+  for(const o of d.dice){const m=o.m;
+   if(rolling){ // diguncang di tangan
+    m.quaternion.setFromAxisAngle(o.ax,T*o.spin*1.3+o.ph).multiply(spin.setFromAxisAngle(new THREE.Vector3(0,0,1),T*7+o.ph));
+    m.position.set(o.x*.86+Math.sin(T*23+o.ph)*.16,1.1+Math.abs(Math.sin(T*15+o.ph))*.75,o.z*.86+Math.cos(T*19+o.ph*2)*.16);continue;}
+   const t=Math.max(0,T-o.late),e=Math.max(0,1-t/.9),k=e*e;
+   m.quaternion.copy(spin.setFromAxisAngle(o.ax,k*o.spin)).multiply(o.end);
+   let y=0;if(t<.3)y=4.2*(1-(t/.3)**2);else for(const [a,b,h] of BOUNCE)if(h&&t>=a&&t<b){const u=(t-a)/(b-a);y=4*h*u*(1-u);}
+   BOUNCE.forEach(([,b],n)=>{if(o.hit==n&&t>=b){o.hit++;hit=Math.max(hit,1-n*.28);}});
+   const M=new THREE.Matrix4().makeRotationFromQuaternion(m.quaternion).elements,s=(.5-RD)*(Math.abs(M[1])+Math.abs(M[5])+Math.abs(M[9]))+RD; // sudut terendah tepat menyentuh meja
+   m.position.set(o.x+k*2.2,s+y,o.z+k*2.6);}
+  if(hit)sfx('clack',hit);
+  d.r.render(d.s,d.cam);requestAnimationFrame(step);};
+ step();}
 let rattle=0,shaking=false,shakeTimer,diceTimer;
-function diceHTML(a,b,v,faces,x=[]){return `<div class="cubes">${cube(a)}${cube(b)}${x.map(n=>cube(n)).join('')}${v!=null?cube(v,true,faces):''}</div>`;}
 function startShake(){
- if(shaking)return;shaking=true;const P=G.players[view()],fc=P.veh?VEH[P.veh].faces:null,e=$('dicebox');
- e.innerHTML=diceHTML(1,6,fc?fc[5]:null,fc,P.lap?[]:[3,4])+'<button id="bStop">✋ STOP</button>';e.className='on spin';
+ if(shaking)return;shaking=true;clearTimeout(diceTimer);const P=G.players[view()],fc=P.veh?VEH[P.veh].faces:null,e=$('dicebox');
+ e.innerHTML='<button id="bStop">✋ STOP</button>';e.className='on';setDice(P.lap?[1,6]:Array.from({length:FIRSTDICE},(_,i)=>i%6+1),fc?fc[5]:null,fc);animDice(true);
  $('bStop').onclick=stopShake;clearInterval(rattle);rattle=setInterval(()=>shaking?sfx('rattle'):clearInterval(rattle),110);shakeTimer=setTimeout(stopShake,6000);}
 function stopShake(){if(!shaking)return;shaking=false;clearTimeout(shakeTimer);$('dicebox').className='';send({type:'roll'});}
 function cancelShake(){if(!shaking)return;shaking=false;clearTimeout(shakeTimer);$('dicebox').className='';}
 function landDice(){
  cancelShake();const [a,b,v,...x]=G.dice,P=G.players[G.turn],fc=P.veh?VEH[P.veh].faces:null,e=$('dicebox');
- e.innerHTML=diceHTML(a,b,v,fc,x)+`<p>${[a,b,...x].join(' + ')}${v!=null?` · kendaraan ${v}`:''}</p>`;e.className='';void e.offsetWidth;e.className='on land';
- diceUntil=Date.now()+1500;sfx('thud');clearTimeout(diceTimer);diceTimer=setTimeout(()=>{e.className='';render();},1500);}
+ e.innerHTML=`<p>${[a,b,...x].join(' + ')} = <b>${[a,b,...x].reduce((s,n)=>s+n,0)}</b>${v!=null?` · kendaraan ${v}`:''}</p>`;e.className='on land';setDice([a,b,...x],v,fc);animDice(false);
+ diceUntil=Date.now()+DICEMS;clearTimeout(diceTimer);diceTimer=setTimeout(()=>{e.className='';render();},DICEMS);}
 
 // Landmark khas tiap kota, dibuat dari bentuk sederhana. y=0 = permukaan kotak.
 function kit(g){
@@ -1157,7 +1209,7 @@ function mergeStatic(root){
  for(const o of old)o.parent.remove(o);}
 
 // ANIMASI: kartu, pembayaran, garasi kendaraan, tutorial
-const FXMS={card:4200,banner:1900,veh:2400,pay:1300,answer:2900};
+const FXMS={card:4800,banner:1900,veh:2400,pay:1300,answer:2900};
 let wasBusy=false,fxTimers=[];
 const later=(f,ms)=>fxTimers.push(setTimeout(f,ms));
 const isBusy=()=>!!anim||animQ.length>0||diceUntil>Date.now()||fxQ.length>0||fxUntil>Date.now();
@@ -1195,7 +1247,7 @@ function renderStage(busy){
  const e=$('stage');if(!G||!['vehicle','pick'].includes(G.phase)||busy){e.className='';e.dataset.sig='';return;}
  if(G.phase=='pick'){const p=G.turn,P=G.players[p],v=view(),mine=v===p&&actors(G).includes(v)&&mode!='demo',k=G.pick.kind=='chance'?'#f28c28':'#2f7fe0',sig=['pick',p,mine,G.rn,G.pick.kind].join();
   e.className='on';if(e.dataset.sig==sig)return;e.dataset.sig=sig;sfx('shuffle');
-  e.innerHTML=`<h3 style="margin-top:22%">${G.pick.kind=='chance'?'❓ Kesempatan':'🎁 Dana Umum'}</h3><p>${mine?'Pilih satu kartu. Deg-degan ya!':esc(P.name)+' sedang memilih kartu…'}</p><div class="trio" style="--k:${k}">`+[0,1,2].map(i=>btn(G.pick.kind=='chance'?'❓':'🎁',{type:'pick',k:i},'pc',!mine)).join('')+'</div>';return;}
+  e.innerHTML=`<h3 style="margin-top:10%">${G.pick.kind=='chance'?'❓ Kesempatan':'🎁 Dana Umum'}</h3><p>${mine?'Pilih satu kartu. Deg-degan ya!':esc(P.name)+' sedang memilih kartu…'}</p><div class="trio" style="--k:${k}">`+Array.from({length:G.pick.n||3},(_,i)=>i).map(i=>btn(G.pick.kind=='chance'?'❓':'🎁',{type:'pick',k:i},'pc',!mine)).join('')+'</div>';return;}
  const p=G.turn,P=G.players[p],v=view(),mine=v===p&&actors(G).includes(v)&&mode!='demo',c=upCost(G,p);
  const sig=[p,P.veh,P.cash,P.disc,mine].join();e.className='on';if(e.dataset.sig==sig)return;e.dataset.sig=sig;
  e.innerHTML=`<h3>🏁 ${esc(P.name)} lewat START</h3><p>${mine?'Garasi terbuka. Pilih kendaraanmu.':esc(P.name)+' sedang memilih kendaraan…'} · uang ${P.cash}</p><div class="garage">`+
@@ -1215,7 +1267,7 @@ setInterval(()=>{
 // ---------- coba main dipandu ----------
 let seenTips={},tipKey='';
 const TIPS={roll:'Tekan Kocok dadu, lalu STOP. Kamu maju sesuai jumlah dadu.',buy:'Beli langsung, atau jawab 3 soal dulu untuk diskon sampai 25%.',
- pick:'Tiga kartu tertutup. Pilih satu, untung-untungan.',auction:'Lelang dibuka 60% harga. Naikkan 1, 2, atau 5. Penawar tertinggi menang.',vehicle:'Lewat START dapat 200. Kendaraan memberi 1 dadu tambahan.',quiz:'Makin susah soalnya, makin besar hadiahnya.',
+ pick:'Enam kartu tertutup. Pilih satu, untung-untungan.',auction:'Lelang dibuka 60% harga. Naikkan 1, 2, atau 5. Penawar tertinggi menang.',vehicle:'Lewat START dapat 200. Kendaraan memberi 1 dadu tambahan.',quiz:'Makin susah soalnya, makin besar hadiahnya.',
  end:'Tekan Selesai giliran. Tombol 💼 untuk lihat aset dan bangun rumah, 🗺️ untuk lihat seluruh peta.',bonus:'Angka dadu kendaraan boleh dipakai atau tidak. Lihat dulu tujuannya.',debt:'Uang kurang. Jual aset untuk menutupnya.'};
 function coach(busy){
  const t=$('tip');if(mode!='try'||!G||busy||G.turn!==0&&G.phase!='auction'){t.className='';return;}
@@ -1231,7 +1283,7 @@ const cityAt=n=>BOARD.findIndex(t=>t.name==n);
 const answerRight=()=>act(G,G.turn,{type:'answer',choice:G._.ans});
 const DEMO=[
  ['Selamat datang! Kamu juragan yang berkeliling Nusantara. Semua mulai dengan uang 50.',()=>{}],
- ['Putaran pertama pakai 4 dadu dan belum bisa beli apa-apa.',()=>{G.turn=0;G.phase='roll';G.dice=[1,2,null,3,1];G.rn++;walk(G,7);}],
+ ['Putaran pertama pakai 6 dadu dan belum bisa beli apa-apa.',()=>{G.turn=0;G.phase='roll';G.dice=[1,2,null,1,1,1,1];G.rn++;walk(G,7);}],
  ['Lewat START dapat 200, lalu mampir ke garasi. Kendaraan memberi dadu tambahan.',()=>{G.turn=0;G.phase='roll';G.players[0].pos=N-4;G.dice=[2,3,null];G.rn++;walk(G,5);}],
  ['Kamu memilih sepeda. Semua pemain melihat pilihanmu.',()=>{if(G.phase!='vehicle'){G.turn=0;G.phase='vehicle';G.pend=0;}act(G,0,{type:'vehUp'});}],
  ['Berhenti di kota kosong: beli langsung, atau jawab 3 soal tentang daerahnya.',()=>jump(0,cityAt('Medan'))],
@@ -1239,7 +1291,7 @@ const DEMO=[
  ['Jawab benar tiga kali, harga turun 25%.',()=>{while(G.phase=='quiz')answerRight();}],
  ['Dibeli lebih murah! Kota itu sekarang berbendera warnamu.',()=>{act(G,0,{type:'buy'});}],
  ['Pemain lain berhenti di kotamu? Dia bayar sewa.',()=>{G.players[1].lap=1;jump(1,cityAt('Medan'));}],
- ['Kesempatan dan Dana Umum: kamu pilih 1 dari 3 kartu.',()=>{G.players[0].lap=1;jump(0,BOARD.findIndex((t,i)=>t.type=='fund'&&i>6));}],
+ ['Kesempatan dan Dana Umum: kamu pilih 1 dari 6 kartu.',()=>{G.players[0].lap=1;jump(0,BOARD.findIndex((t,i)=>t.type=='fund'&&i>6));}],
  ['Kartu lain ikut dibuka, biar tahu apa yang kamu lewatkan.',()=>{if(G.phase=='pick')act(G,G.turn,{type:'pick',k:1});}],
  ['Kalau tidak dibeli, kota dilelang mulai 60% harga. Yang menolak beli tidak boleh ikut.',()=>{G.players[1].cash=250;G.players[2].lap=1;G.players[2].cash=250;G.players[0].cash=Math.max(G.players[0].cash,200);jump(0,cityAt('Padang'));if(G.phase=='buy')act(G,0,{type:'skip'});}],
  ['Penawaran naik 1, 2, atau 5 sampai yang lain mundur.',()=>{act(G,1,{type:'bid',inc:0});act(G,2,{type:'bid',inc:5});act(G,1,{type:'bid',inc:2});act(G,2,{type:'pass'});if(G.phase=='auction')endAuction(G);G.seq++;}],
@@ -1284,7 +1336,7 @@ function render(){
   title={jail:'🎓 Kuis penjara',stage:'🎤 Panggung Kuis (dobel)',tren:'🔥 Tren Indonesia',bangsa:'🦅 Wawasan Kebangsaan',disc:`🏷️ Kuis diskon ${G.disc?G.disc.step+1:1}/3 · ${BOARD[T.pos].name}`}[q.kind];
   const info=q.kind=='disc'?`${LV[q.lvl]} · benar +${q.pct}% · terkumpul ${G.disc.pct}%`:q.kind=='jail'?'benar langsung bebas':`${LV[q.lvl]} · benar +${q.reward} · salah -${q.penalty}`;
   h=busy?'<p class="w">Siap-siap…</p>':`<p class="w">${info}</p><p class="q">${esc(q.q)}</p><div class="opts">${q.opts.map((o,i)=>btn(esc(o),{type:'answer',choice:i,n:q.n},'',!mine)).join('')}</div>`+(mine?'':`<p class="w">${esc(T.name)} sedang menjawab</p>`);}
- else if(G.phase=='pick'){title='🃏 Pilih kartu';h='<p class="w">Pilih 1 dari 3 kartu.</p>';}
+ else if(G.phase=='pick'){title='🃏 Pilih kartu';h='<p class="w">Pilih 1 dari 6 kartu.</p>';}
  else if(G.phase=='trade'){const t=G.trade;title='🤝 Tawaran beli';h=`<p>${esc(G.players[t.from].name)} mau beli <b>${BOARD[t.tile].name}</b> dari ${esc(G.players[t.to].name)} seharga ${t.amount}.</p>`+(mine?btn('Jual',{type:'accept'},'go')+btn('Tolak',{type:'reject'}):'<p class="w">Menunggu jawaban…</p>');}
  else{title=v===G.turn&&!(mode=='local'&&T.bot)?`Giliran ${mode=='local'?esc(T.name):'kamu'}`:`Giliran ${esc(T.name)}`;
   if(!mine)h=`<p class="w">${busy?'Bergerak…':'Sambil menunggu, pantau papan.'}</p>`;
@@ -1346,8 +1398,8 @@ function pub(){const o={...G};delete o._;return o;}
 function sync(){
  if(G.seq!==lastSeq){lastSeq=G.seq;
   let wait=0;for(const m of G.mv)if(m.n>seenHostMv){wait+=m.jump?900:Math.max(600,Math.min(3200,((m.dir<0?m.from-m.to:m.to-m.from)+66)%66*320));seenHostMv=m.n;}
-  if(wait>3600)wait=3600;let paid=false;for(const e of G.fx||[])if(e.n>hostFx){hostFx=e.n;if(e.type=='pay'){if(!paid)wait+=1300;paid=true;}else wait+=FXMS[e.type];}if(G.rn>hostRn){hostRn=G.rn;wait+=1500;}const now=Date.now();
-  const limit=G.phase=='quiz'?(G.quiz.kind=='jail'?30000:15000):G.phase=='auction'?10000:(mode=='host'?(G.phase=='vehicle'?45000:G.phase=='pick'?20000:30000):0);
+  if(wait>3600)wait=3600;let paid=false;for(const e of G.fx||[])if(e.n>hostFx){hostFx=e.n;if(e.type=='pay'){if(!paid)wait+=1300;paid=true;}else wait+=FXMS[e.type];}if(G.rn>hostRn){hostRn=G.rn;wait+=DICEMS;}const now=Date.now();
+  const limit=G.phase=='quiz'?(G.quiz.kind=='jail'?30000:15000):G.phase=='auction'?10000:(mode=='host'?(G.phase=='vehicle'?45000:G.phase=='pick'?20000:G.phase=='end'?60000:30000):0);
   hostDeadline=limit?now+wait+limit:0;botAt=now+wait+(G.phase=='quiz'?2500:G.phase=='auction'?900:G.phase=='vehicle'||G.phase=='pick'?2600:1100);
   if(mode!='client'&&mode!='demo'&&mode!='try')store.set('jr2_save_'+mode,{G,seats:seats.map(s=>({name:s.name,bot:s.bot,cid:s.cid})),code});}
  const left=hostDeadline?Math.max(0,hostDeadline-Date.now()):0;
@@ -1357,10 +1409,10 @@ function sync(){
 let cdKey='',cdTotal=1,cdLast=null;
 function showCount(left,now){
  const c=$('count');
- if(left==null||mode=='demo'||isBusy()||shaking){if(c.className){c.className='';cdLast=null;}return;}
+ if(left==null||G.phase=='end'||mode=='demo'||isBusy()||shaking){if(c.className){c.className='';cdLast=null;}return;}
  const key=G.gid+':'+G.seq,ms=Math.max(0,deadline-now);
  if(key!==cdKey){cdKey=key;cdTotal=Math.max(ms,1);cdLast=null;}
- const hot=left<=5,mini=!hot&&(sheet||G.phase=='vehicle');
+ const hot=left<=5,mini=!hot&&(sheet||G.phase=='vehicle'||G.phase=='pick');
  c.className='on'+(hot?' hot':left<=10?' warm':'')+(left<=3?' last':'')+(mini?' mini':'');
  $('cdring').style.strokeDashoffset=283*(1-Math.min(1,ms/cdTotal));
  if(left===cdLast)return;cdLast=left;
