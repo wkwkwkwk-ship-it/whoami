@@ -1,6 +1,7 @@
 /* Multiplayer transport over public MQTT brokers (WebSocket), exposed as the small slice of the PeerJS API the game uses.
    No WebRTC, so it works across any network. Every message goes to all brokers at once and is de-duplicated by sequence number,
-   so play continues while at least one broker is up. */
+   so play continues while at least one broker is up. Numbers start at the clock, so a host that reloads and reopens
+   the same room is not mistaken for old messages. */
 (()=>{
 const BROKERS=["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt"],PREFIX="ritvaldi/kring/v1/";
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -35,7 +36,7 @@ class Conn extends Emitter{
  _drop(){if(this.gone)return;this.gone=true;this.open=false;clearInterval(this._hi);clearTimeout(this._gone);delete this.peer._conns[this.id];this.emit("close")}}
 
 class Peer extends Emitter{
- constructor(id){super();if(typeof id!="string")id="p-"+rid(12);Object.assign(this,{id,open:false,destroyed:false,_seq:0,_seen:{},_conns:{}});
+ constructor(id){super();if(typeof id!="string")id="p-"+rid(12);Object.assign(this,{id,open:false,destroyed:false,_seq:Date.now(),_seen:{},_conns:{}});
   const inbox=PREFIX+id;this._links=BROKERS.map(u=>new Link(u,inbox,t=>this._in(t),()=>{if(!this.open&&!this.destroyed){this.open=true;this.emit("open",id)}}));
   this._fail=setTimeout(()=>{if(!this.open&&!this.destroyed)this.emit("error",{type:"network"})},10000)}
  _out(to,k,d){const t=JSON.stringify({k,f:this.id,s:++this._seq,d});this._links.forEach(l=>l.pub(PREFIX+to,t))}

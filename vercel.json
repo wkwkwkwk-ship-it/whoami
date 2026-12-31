@@ -58,6 +58,10 @@
     {
       "source": "/blackjack",
       "destination": "/blackjack/index.html"
+    },
+    {
+      "source": "/juragan",
+      "destination": "/juragan/index.html"
     }
   ],
   "headers": [
