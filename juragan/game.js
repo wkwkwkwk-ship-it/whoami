@@ -628,6 +628,7 @@ const SFX={
  flip:()=>{tone(300,1200,.18,'sine',.16);noise(.1,4000,.25);},
  ding:()=>{tone(880,880,.18,'triangle',.18);tone(1320,1320,.4,'triangle',.16,.14);},
  tick:()=>tone(1000,1000,.04,'square',.09),
+ beat:n=>{const v=n<=3?.5:.32;tone(95,42,.16,'sine',v);tone(80,38,.18,'sine',v*.8,.17);tone(500+(5-n)*110,500+(5-n)*110,.09,'square',n<=3?.09:.05);},
  blip:n=>tone(400+(n||0)%24*40,700+(n||0)%24*40,.09,'square',.09),
  boing:()=>{tone(150,500,.12,'sine',.2);tone(500,200,.25,'sine',.16,.12);},
  laugh:()=>{for(let i=0;i<6;i++)tone(620-i*35,480-i*35,.09,'sawtooth',.09,i*.11);},
@@ -1352,9 +1353,23 @@ function sync(){
  const left=hostDeadline?Math.max(0,hostDeadline-Date.now()):0;
  for(const [c,s] of conns)if(c.open)c.send({t:'s',G:pub(),me:s,left});
  apply(G,left);}
+// hitung mundur besar di tengah; 5 detik terakhir jadi merah dan berdetak
+let cdKey='',cdTotal=1,cdLast=null;
+function showCount(left,now){
+ const c=$('count');
+ if(left==null||mode=='demo'||isBusy()||shaking){if(c.className){c.className='';cdLast=null;}return;}
+ const key=G.gid+':'+G.seq,ms=Math.max(0,deadline-now);
+ if(key!==cdKey){cdKey=key;cdTotal=Math.max(ms,1);cdLast=null;}
+ const hot=left<=5,mini=!hot&&(sheet||G.phase=='vehicle');
+ c.className='on'+(hot?' hot':left<=10?' warm':'')+(left<=3?' last':'')+(mini?' mini':'');
+ $('cdring').style.strokeDashoffset=283*(1-Math.min(1,ms/cdTotal));
+ if(left===cdLast)return;cdLast=left;
+ const n=$('cdnum');n.textContent=left;n.style.animation='none';void n.offsetWidth;n.style.animation='';
+ $('cdtxt').textContent=!hot?'':left==0?'Waktu habis!':G.phase=='auction'&&G.auction.high!=null?(['','Tiga kali!','Dua kali…','Sekali…'][left]||'Ada yang berani lagi?'):left<=3?'Cepat!':'Waktu hampir habis!';
+ if(hot&&left)sfx('beat',left);}
 setInterval(()=>{
  const now=Date.now(),dt=now-lastTick;lastTick=now;
- const left=deadline&&G&&G.phase!='over'?Math.max(0,Math.ceil((deadline-now)/1000)):null,txt=left==null?'':'⏱ '+left;if($('timer').textContent!==txt){$('timer').textContent=txt;if(left&&left<=3&&!isBusy())sfx('tick');}
+ const left=deadline&&G&&G.phase!='over'?Math.max(0,Math.ceil((deadline-now)/1000)):null;showCount(left,now);
  if(!isHost()||!G||!mode||mode=='demo'||G.phase=='over')return;
  G.elapsed+=Math.min(dt,1000);
  const a=actors(G),auto=i=>G.players[i].bot||(mode=='host'&&i>0&&seats[i]&&!seats[i].conn&&now-(seats[i].off||0)>15000);

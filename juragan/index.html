@@ -40,7 +40,18 @@ h1{font-size:34px;color:#ffe7a8;text-shadow:0 4px 0 #7a4a14;line-height:1.05;mar
 .land .cube{animation:land .8s cubic-bezier(.2,.8,.3,1) both}
 @keyframes land{0%{transform:translateY(-60px) rotateX(540deg) rotateY(450deg)}100%{transform:translateY(0) rotateX(-14deg) rotateY(16deg)}}
 .tools{position:absolute;right:6px;top:6px;display:flex;flex-direction:column}.tools button{padding:8px 10px}
-#timer,#room{position:absolute;left:8px;font-weight:800;text-shadow:0 1px 3px #000}#timer{top:8px;font-size:18px;color:#ffc53d}#room{bottom:6px;font-size:12px;opacity:.8}
+#count{position:absolute;inset:0;z-index:6;pointer-events:none;display:none;flex-direction:column;align-items:center;justify-content:center;--k:#fff}
+#count.on{display:flex}#count.warm{--k:#ffc53d}#count.hot{--k:#ff3b30;animation:danger 1s ease-in-out infinite}
+@keyframes danger{0%,100%{box-shadow:inset 0 0 40px #ff3b3055}30%{box-shadow:inset 0 0 110px #ff3b30cc}}
+.cd{position:relative;width:104px;height:104px;border-radius:50%;background:#0b2436b0;display:flex;align-items:center;justify-content:center;transition:width .25s,height .25s}
+.cd svg{position:absolute;inset:0;transform:rotate(-90deg)}.cd circle{fill:none;stroke:#fff3;stroke-width:7}#cdring{stroke:var(--k);stroke-linecap:round;stroke-dasharray:283;transition:stroke-dashoffset .2s linear}
+#cdnum{position:relative;font-size:48px;line-height:1;font-weight:900;color:var(--k);text-shadow:0 3px 0 #0008;animation:bump .3s}
+.hot .cd{width:150px;height:150px}.hot #cdnum{font-size:92px;animation:cdslam .5s cubic-bezier(.2,1.5,.4,1)}.last .cd{width:176px;height:176px}.last #cdnum{font-size:120px}
+@keyframes cdslam{from{transform:scale(2.6);opacity:0}}
+#cdtxt{min-height:32px;margin-top:8px;font-size:24px;font-weight:900;text-shadow:0 2px 0 #000,0 0 12px #000}
+#count.mini{align-items:flex-end;justify-content:flex-start;padding:6px}.mini .cd{width:52px;height:52px}.mini #cdnum{font-size:24px}
+@media(prefers-reduced-motion:reduce){#count.hot,#count #cdnum{animation:none}#count.hot{box-shadow:inset 0 0 70px #ff3b3099}}
+#room{position:absolute;left:8px;font-weight:800;text-shadow:0 1px 3px #000;bottom:6px;font-size:12px;opacity:.8}
 #panel{flex:none;background:#f7f0df;color:#2b2118;border-radius:18px 18px 0 0;padding:8px 10px calc(8px + env(safe-area-inset-bottom));min-height:170px;max-height:48%;overflow:auto;text-align:center}
 #panel p{margin:4px 0}#title{font-weight:900;font-size:16px}#log{font-size:11px;opacity:.65;min-height:14px}
 #dice{display:flex;gap:6px;justify-content:center;margin:3px}#dice i{font-style:normal;font-weight:900;width:30px;height:30px;line-height:30px;background:#fff;border-radius:7px;box-shadow:0 3px 0 #9a8a6a}#dice i.vd{background:#2f9bff;color:#fff}
@@ -112,7 +123,7 @@ button.pc:disabled{opacity:.85}button.pc{color:#fff;box-shadow:0 10px 24px #0008
 </div>
 <div id="game" hidden>
  <div id="players"></div>
- <div id="mid"><canvas id="board"></canvas><div id="dicebox"></div><div id="timer"></div><div id="room"></div>
+ <div id="mid"><canvas id="board"></canvas><div id="dicebox"></div><div id="count" aria-hidden="true"><div class="cd"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45"/><circle id="cdring" cx="50" cy="50" r="45"/></svg><b id="cdnum"></b></div><p id="cdtxt"></p></div><div id="room"></div>
   <div class="tools"><button id="bMap" aria-label="Peta">🗺️</button><button id="bAsset" aria-label="Aset">💼</button><button id="bMute" aria-label="Suara">🔊</button><button id="bExit" aria-label="Menu">☰</button></div></div>
  <div id="pop"></div><div id="fx"></div><div id="stage"></div><div id="tip"></div>
  <div id="emo" hidden></div>
@@ -121,5 +132,5 @@ button.pc:disabled{opacity:.85}button.pc{color:#fff;box-shadow:0 10px 24px #0008
 </div>
 <script src="/games/mqnet.js"></script>
 <script src="/juragan/three.min.js"></script>
-<script src="/juragan/game.js?v=2"></script>
+<script src="/juragan/game.js?v=3"></script>
 </body></html>
