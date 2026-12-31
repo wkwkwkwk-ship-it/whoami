@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Golf 18 Hole</title>
+<title>Golf Doomsday by @golfforwork · 18 Hole</title>
 <meta name="claude:search" content="A 3D golf game in English with a full 18-hole, par 72 course. Swipe sideways to aim, pull down and release to hit, choose clubs, avoid water and bunkers, deal with wind, and keep a scorecard.">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -20,7 +20,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #side{position:absolute;top:8px;left:8px;background:#0007;border-radius:10px;padding:6px 8px;pointer-events:none;max-width:150px}
 #side b{font-size:18px;display:block}#side span{font-size:11px;opacity:.85;display:block}
 #wv{display:flex;align-items:center;gap:6px;margin-top:4px}#wa{display:inline-block;font-style:normal;font-size:30px;color:#ffe04a;line-height:1}#wn{font-style:normal;font-weight:700}
-#banner{position:absolute;top:38%;left:0;right:0;text-align:center;pointer-events:none;opacity:0;transition:opacity .4s;text-shadow:0 2px 8px #000}
+.pick label{display:flex;align-items:center;gap:8px;font-weight:800;margin:5px 0;white-space:nowrap}.pick select{flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid #888;font-size:15px}.pick small{display:block;font-size:11px;opacity:.8}#msg:empty{display:none}#cl{display:none;position:absolute;top:8px;left:50%;transform:translateX(-32%);background:#000a;border-radius:20px;padding:5px 11px;font-weight:800;font-size:15px;pointer-events:none;white-space:nowrap}#cl.hurry{background:#c62828}
+#lb{display:none;position:absolute;left:8px;top:104px;width:150px;background:#0008;border-radius:10px;padding:4px 7px;font-size:12px;pointer-events:none}#lb div{display:flex;align-items:center;gap:4px;line-height:19px}#lb .off{opacity:.4}#lb i,.pl i{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}#lb span{flex:1;overflow:hidden;white-space:nowrap}#lb small{width:30px;text-align:right;opacity:.8}
+.dp{background:#c62828;color:#fff;border-radius:10px;padding:7px;font-weight:900;font-size:19px}.dp small{font-size:12px;font-weight:600}.pl{display:flex;align-items:center;gap:6px;justify-content:center;font-size:16px;margin:3px}#code{width:130px;padding:8px;border-radius:8px;border:1px solid #888;font-size:16px;text-align:center;text-transform:uppercase}#banner{position:absolute;top:38%;left:0;right:0;text-align:center;pointer-events:none;opacity:0;transition:opacity .4s;text-shadow:0 2px 8px #000}
 #banner small{display:block;letter-spacing:2px}#banner b{font-size:26px}
 #putt{display:none;position:absolute;left:8px;bottom:46px;background:#000a;border-radius:10px;padding:8px 10px;pointer-events:none;font-size:12px}#putt b{font-size:19px}
 #meter{display:none;position:absolute;right:10px;bottom:46px;width:22px;height:42%;background:#0008;border:2px solid #fff;border-radius:8px;pointer-events:none}
@@ -67,6 +69,7 @@ td,th{border:1px solid #0f2a1a33;padding:3px 1px}
 <footer><button id="prev" aria-label="Longer club">◀</button><div id="club"></div><button id="next" aria-label="Shorter club">▶</button><button id="sc">Card</button></footer>
 <div id="modal"><div id="card"></div></div>
 <script src="/golf/three.min.js"></script>
+<script src="/games/mqnet.js"></script>
 <script src="/golf/game.js"></script>
 <script src="/games/nav.js"></script>
 </body>
