@@ -33,7 +33,7 @@ const BOARD = (()=>{const b=[];let c=0,a=0,u=0,t=0;
    else if(ch=='K')b.push({type:'chance',name:'Kesempatan',icon:'❓'});
    else if(ch=='D')b.push({type:'fund',name:'Dana Umum',icon:'🎁'});
    else if(ch=='T'){const v=t++?100:50;b.push({type:'tax',name:v==50?'Pajak Penghasilan':'Pajak Barang Mewah',icon:'🧾',price:v});}
-   else b.push({type:'quiz',name:'Kuis Geografi',icon:'🎯'});
+   else{const k=b.filter(x=>x.type=='quiz').length%2;b.push({type:'quiz',sub:k?'bangsa':'tren',name:k?'Wawasan Kebangsaan':'Tren Indonesia',icon:k?'🦅':'🔥'});}
   }}
  b.forEach((x,i)=>x.side=Math.floor(i/11));return b;})();
 const VEH = [
@@ -42,31 +42,7 @@ const VEH = [
  {name:'Motor',icon:'🛵',faces:[0,0,0,1,2,3],cost:150},
  {name:'Jeep',icon:'🚙',faces:[0,0,1,2,3,4],cost:200},
  {name:'Helikopter',icon:'🚁',faces:[0,1,2,3,4,5],cost:300}];
-// kartu: [teks, efek, nilai]
-const CHANCE = [
- ['Tiket promo tengah malam. Maju ke START.','goto',0],
- ['Nonton konser di ibu kota. Maju ke Jakarta.','city','Jakarta'],
- ['Liburan dadakan. Maju ke Denpasar.','city','Denpasar'],
- ['Kejar penerbangan. Maju ke bandara atau pelabuhan terdekat.','nearair'],
- ['Dompet ketinggalan. Mundur 3 kotak.','back',3],
- ['Terjaring razia besar. Langsung ke penjara.','jail'],
- ['Kenalan orang dalam. Simpan kartu Bebas Penjara.','card'],
- ['Kontenmu viral. Terima 100.','money',100],
- ['Kena tilang. Bayar 50.','money',-50],
- ['Ulang tahunmu, kamu yang traktir. Bayar 20 ke tiap pemain.','each',-20],
- ['Kamu diundang ke acara TV. Maju ke Panggung Kuis.','goto',44],
- ['Musim renovasi. Bayar 20 per rumah dan 60 per hotel.','repair']];
-const FUND = [
- ['Arisanmu keluar. Terima 100.','money',100],
- ['THR cair. Terima 75.','money',75],
- ['Cashback belanja. Terima 25.','money',25],
- ['Menang lomba 17-an. Terima 50.','money',50],
- ['Iuran RT dan kebersihan. Bayar 25.','money',-25],
- ['Servis mendadak. Bayar 50.','money',-50],
- ['Patungan kado. Tiap pemain memberimu 20.','each',20],
- ['Pulang kampung. Maju ke START.','goto',0],
- ['Surat keterangan baik. Simpan kartu Bebas Penjara.','card'],
- ['Jajan kebablasan. Bayar 30.','money',-30]];
+
 
 // Kuis geografi Indonesia. Format: "soal|jawaban benar|salah|salah|salah"
 const QUIZ_EASY = `
@@ -148,6 +124,520 @@ Titik paling barat Indonesia yang terkenal dengan Tugu Nol Kilometer?|Sabang|Meu
 `.trim().split('\n');
 const parseQ=a=>a.map(l=>l.split('|'));
 
+// 5 soal per kota: 2 mudah, 2 sedang, 1 susah. "soal|benar|salah|salah|salah|penjelasan"
+const CITYQ={};
+`=Banda Aceh
+Masjid ikonik di pusat Banda Aceh?|Baiturrahman|Istiqlal|Al-Akbar|Al-Jabbar|Masjid Raya Baiturrahman jadi lambang kota.
+Mi berbumbu kari pekat khas daerah ini?|Mie Aceh|Mie Kocok|Mie Celor|Mie Koclok|Mie Aceh kaya rempah.
+Bencana besar yang melanda kota ini pada 2004?|Tsunami|Letusan gunung|Banjir bandang|Kebakaran hutan|Terjadi 26 Desember 2004.
+Pahlawan wanita Aceh yang diasingkan ke Sumedang?|Cut Nyak Dhien|Cut Meutia|Malahayati|Martha Tiahahu|Beliau wafat di Sumedang.
+Arsitek Museum Tsunami Aceh?|Ridwan Kamil|Friedrich Silaban|Yori Antar|Andra Matin|Desainnya menang sayembara.
+=Medan
+Danau vulkanik terkenal di Sumatra Utara?|Toba|Maninjau|Singkarak|Ranau|Danau Toba terbentuk dari letusan supervulkan.
+Kue berserat yang jadi oleh-oleh khas Medan?|Bika ambon|Lapis legit|Bolu meranti gulung|Kue lumpur|Namanya bika ambon, asalnya terkenal dari Medan.
+Istana Kesultanan Deli di Medan?|Istana Maimun|Istana Siak|Istana Pagaruyung|Istana Kadriah|Dibangun akhir abad ke-19.
+Bandara utama yang melayani Medan?|Kualanamu|Hang Nadim|Minangkabau|Silangit|Menggantikan Polonia pada 2013.
+Penyair "Aku" yang lahir di Medan?|Chairil Anwar|W.S. Rendra|Taufiq Ismail|Amir Hamzah|Lahir di Medan tahun 1922.
+=Padang
+Masakan daging berbumbu khas Minang?|Rendang|Rawon|Semur|Konro|Dimasak lama sampai kering.
+Legenda anak durhaka di Pantai Air Manis?|Malin Kundang|Sangkuriang|Lutung Kasarung|Joko Tarub|Ada batu yang disebut Malin Kundang.
+Jembatan di Padang yang dinamai tokoh novel?|Siti Nurbaya|Sitti Zaenab|Dayang Sumbi|Hayati|Novel karya Marah Rusli.
+Pelabuhan bersejarah di Kota Padang?|Teluk Bayur|Belawan|Boom Baru|Tanjung Emas|Teluk Bayur juga jadi judul lagu.
+Industri di Indarung yang berdiri sejak 1910?|Semen|Pupuk|Baja|Kertas|Cikal bakal Semen Padang.
+=Pekanbaru
+Sungai besar yang membelah Pekanbaru?|Siak|Musi|Kampar Kiri|Rokan|Kota ini tumbuh di tepi Sungai Siak.
+Sumber daya alam andalan Riau?|Minyak bumi|Intan|Nikel|Aspal|Ladang Minas sangat terkenal.
+Tradisi balap perahu Riau yang mendunia 2025?|Pacu Jalur|Dayung Naga|Sandeq Race|Pacu Jawi|Berasal dari Kuantan Singingi.
+Ladang minyak besar di dekat Pekanbaru?|Minas|Cepu|Arun|Bontang|Mulai produksi tahun 1950-an.
+Kue khas Pekanbaru berbentuk bunga?|Bolu kemojo|Bingka|Bagea|Kue delapan jam|Kemojo berarti bunga kamboja.
+=Batam
+Negara tetangga terdekat Batam?|Singapura|Brunei|Filipina|Thailand|Bisa ditempuh feri sekitar satu jam.
+Jembatan rangkaian yang jadi ikon Batam?|Barelang|Ampera|Suramadu|Youtefa|Menghubungkan Batam, Rempang, Galang.
+Batam dikenal sebagai kawasan?|Industri dan perdagangan bebas|Tambang batu bara|Lumbung padi|Perkebunan teh|Batam berstatus kawasan perdagangan bebas.
+Siput laut khas Kepulauan Riau?|Gonggong|Lola|Keong sawah|Kima|Biasa direbus dan dicocol sambal.
+Tokoh yang lama memimpin Otorita Batam?|B.J. Habibie|Emil Salim|Ali Sadikin|Sutami|Habibie memimpin sejak 1978.
+=Jambi
+Sungai terpanjang di Sumatra yang lewat Jambi?|Batanghari|Musi|Siak|Asahan|Panjangnya sekitar 800 km.
+Masakan khas berbahan durian fermentasi?|Tempoyak|Tapai|Dadiah|Cincalok|Sering dimasak bersama ikan.
+Kompleks candi luas di Jambi?|Muaro Jambi|Muara Takus|Bahal|Ratu Boko|Termasuk kompleks candi terluas di Asia Tenggara.
+Gunung api tertinggi di perbatasan Jambi?|Kerinci|Marapi|Dempo|Sinabung|Tingginya sekitar 3.805 meter.
+Pahlawan nasional asal Jambi?|Sultan Thaha Saifuddin|Teuku Umar|Sisingamangaraja XII|Imam Bonjol|Namanya dipakai bandara Jambi.
+=Bengkulu
+Bunga raksasa khas Bengkulu?|Rafflesia arnoldii|Anggrek hitam|Edelweis|Kantong semar|Bengkulu dijuluki Bumi Rafflesia.
+Penjahit bendera pusaka asal Bengkulu?|Fatmawati|S.K. Trimurti|Maria Ulfah|Hartini|Ibu negara pertama.
+Benteng peninggalan Inggris di Bengkulu?|Marlborough|Rotterdam|Vredeburg|Belgica|Dibangun awal abad ke-18.
+Pantai terkenal di Kota Bengkulu?|Pantai Panjang|Pantai Losari|Pantai Kuta|Pantai Sanur|Garis pantainya beberapa kilometer.
+Festival tahunan 1-10 Muharam di Bengkulu?|Tabot|Sekaten|Erau|Kasada|Tabot digelar tiap Muharam.
+=Palembang
+Jembatan ikon Palembang?|Ampera|Barelang|Kahayan|Mahakam|Melintang di Sungai Musi.
+Makanan ikan dan sagu dengan cuko?|Pempek|Otak-otak|Siomay|Batagor|Cuko dibuat dari gula aren.
+Kerajaan maritim besar yang berpusat di sini?|Sriwijaya|Majapahit|Mataram|Kutai|Berjaya sekitar abad ke-7.
+Pabrik pupuk besar di Palembang?|Pusri|Petrokimia|Kujang|Iskandar Muda|Pusri berdiri tahun 1959.
+Pulau di Sungai Musi dengan pagoda?|Kemaro|Penyengat|Samosir|Kumala|Ramai saat Cap Go Meh.
+=Pangkalpinang
+Hasil tambang terkenal Bangka?|Timah|Emas|Nikel|Bauksit|Bangka penghasil timah sejak lama.
+Novel berlatar Belitung karya Andrea Hirata?|Laskar Pelangi|Negeri 5 Menara|Ayat-Ayat Cinta|Perahu Kertas|Filmnya rilis 2008.
+Sup ikan berkuah kunyit khas Bangka?|Lempah kuning|Pindang patin|Gangan asam|Palumara|Biasanya pakai nanas.
+Rempah andalan Bangka yang mendunia?|Lada putih|Kayu manis|Vanili|Kapulaga|Dikenal sebagai Muntok White Pepper.
+Kota di Bangka tempat Soekarno diasingkan 1949?|Muntok|Sungailiat|Toboali|Koba|Di Wisma Ranggam.
+=Bandar Lampung
+Gunung di Selat Sunda yang meletus 1883?|Krakatau|Tambora|Galunggung|Kelud|Letusannya terdengar sangat jauh.
+Pusat latihan gajah di Lampung?|Way Kambas|Ujung Kulon|Tesso Nilo|Baluran|Taman Nasional Way Kambas.
+Mahkota adat simbol Lampung?|Siger|Suntiang|Tengkuluk|Bulang|Siger ada di banyak gerbang kota.
+Pelabuhan penyeberangan ke Pulau Jawa?|Bakauheni|Merak|Ketapang|Lembar|Menyeberang ke Merak.
+Hidangan ikan dengan sambal dan lalapan?|Seruit|Naniura|Arsik|Pallumara|Dimakan ramai-ramai.
+=Pontianak
+Tugu terkenal di Pontianak?|Khatulistiwa|Muda|Pahlawan|Jogja|Kota ini dilintasi garis ekuator.
+Sungai terpanjang di Indonesia yang lewat sini?|Kapuas|Barito|Mahakam|Kahayan|Panjangnya lebih dari 1.100 km.
+Tanaman yang diolah jadi minuman khas Pontianak?|Lidah buaya|Rosela|Kelor|Cincau|Lahan gambut cocok untuk lidah buaya.
+Istana Kesultanan Pontianak?|Kadriah|Maimun|Kutai|Sambas|Dibangun abad ke-18.
+Pendiri Kota Pontianak?|Syarif Abdurrahman Alkadrie|Sultan Thaha|Sultan Adam|Pangeran Antasari|Berdiri tahun 1771.
+=Palangka Raya
+Primata khas hutan Kalimantan Tengah?|Orangutan|Tarsius|Yaki|Siamang|Ada pusat rehabilitasi orangutan.
+Rumah panjang adat Dayak?|Betang|Gadang|Tongkonan|Joglo|Dihuni banyak keluarga.
+Sungai yang membelah Palangka Raya?|Kahayan|Kapuas Hulu|Mahakam|Sesayap|Jembatan Kahayan jadi ikon.
+Presiden yang meletakkan batu pertama kota ini?|Soekarno|Soeharto|B.J. Habibie|Megawati|Peletakan batu pertama 1957.
+Sayur khas Dayak dari rotan muda?|Juhu singkah|Kalumpe asin|Gangan humbut|Sayur asam|Singkah artinya umbut rotan.
+=Banjarmasin
+Pasar khas di atas sungai?|Pasar Terapung|Pasar Klewer|Pasar Ateh|Pasar Badung|Pedagang berjualan dari perahu.
+Soto berkuah bening berempah dari sini?|Soto Banjar|Soto Kudus|Soto Betawi|Coto|Disajikan dengan perkedel dan ketupat.
+Kota intan tetangga Banjarmasin?|Martapura|Barabai|Amuntai|Kandangan|Terkenal dengan penggosokan intan.
+Kain khas Banjar?|Sasirangan|Ulos|Gringsing|Songket Silungkang|Dibuat dengan teknik jelujur dan celup.
+Pemimpin Perang Banjar?|Pangeran Antasari|Pangeran Diponegoro|Kapitan Pattimura|Sultan Nuku|Perang dimulai 1859.
+=Samarinda
+Sungai besar di Samarinda?|Mahakam|Barito|Kapuas|Musi|Kapal tongkang batu bara lewat sini.
+Komoditas tambang utama Kalimantan Timur?|Batu bara|Timah|Aspal|Marmer|Juga kaya migas.
+Lumba-lumba air tawar Sungai Mahakam?|Pesut|Dugong|Porpois|Arwana|Statusnya sangat terancam punah.
+Kerupuk ikan khas Samarinda?|Amplang|Kemplang|Getas|Gendar|Biasanya dari ikan tenggiri.
+Kain tenun khas dari Samarinda Seberang?|Sarung Samarinda|Tenun Sumba|Songket Pandai Sikek|Lurik|Ditenun dengan alat bukan mesin.
+=Tarakan
+Provinsi tempat Tarakan berada?|Kalimantan Utara|Kalimantan Timur|Kalimantan Barat|Sulawesi Utara|Provinsi ini terbentuk 2012.
+Hewan berhidung panjang di hutan bakau Tarakan?|Bekantan|Anoa|Trenggiling|Tapir|Ada kawasan konservasi bekantan.
+Hasil bumi yang membuat Tarakan rebutan di Perang Dunia II?|Minyak bumi|Emas|Kopra|Karet|Minyaknya bermutu tinggi.
+Bandara di Kota Tarakan?|Juwata|Sepinggan|Kalimarau|Supadio|Kodenya TRK.
+Tahun Jepang mendarat di Tarakan?|1942|1939|1944|1945|Termasuk pendaratan pertama di Indonesia.
+=Manado
+Taman laut terkenal di Manado?|Bunaken|Wakatobi|Takabonerate|Derawan|Terkenal dengan dinding karangnya.
+Bubur sayur khas Manado?|Tinutuan|Papeda|Barobbo|Kapurung|Disebut juga bubur Manado.
+Alat musik kayu khas Minahasa?|Kolintang|Sasando|Tifa|Angklung|Dimainkan dengan dipukul.
+Jembatan ikon di Manado?|Soekarno|Merah Putih|Youtefa|Barelang|Berada dekat pelabuhan.
+Pahlawan yang dikenal dengan "Si Tou Timou Tumou Tou"?|Sam Ratulangi|A.A. Maramis|Robert Monginsidi|Arie Lasut|Artinya manusia hidup memanusiakan orang lain.
+=Gorontalo
+Tanaman pangan andalan Gorontalo?|Jagung|Gandum|Sorgum|Talas|Gorontalo dikenal lewat program jagung.
+Sup jagung khas Gorontalo?|Binte biluhuta|Kaledo|Sup konro|Barongko|Berisi jagung dan ikan.
+Danau besar di Gorontalo?|Limboto|Poso|Tondano|Matano|Danaunya terus mendangkal.
+Benteng bukit peninggalan lama di Gorontalo?|Otanaha|Tolukko|Duurstede|Somba Opu|Ada tiga benteng kecil di perbukitan.
+Tokoh Gorontalo yang memproklamasikan kemerdekaan 1942?|Nani Wartabone|Andi Mappanyukki|La Sinrang|Abdul Kahar|Peristiwanya 23 Januari 1942.
+=Palu
+Sup kaki sapi khas Palu?|Kaledo|Konro|Coto|Sop buntut|Disantap dengan ubi atau nasi.
+Kota Palu berada di tepi?|Teluk Palu|Danau Palu|Selat Makassar Timur|Laut Banda|Kotanya memanjang di ujung teluk.
+Oleh-oleh renyah terkenal dari Palu?|Bawang goreng|Keripik apel|Dodol|Bakpia|Memakai bawang merah lokal.
+Bencana susulan gempa Palu 2018 selain tsunami?|Likuefaksi|Lahar dingin|Awan panas|Kekeringan|Tanah berubah seperti lumpur.
+Taman nasional berpatung batu purba di dekat Palu?|Lore Lindu|Bantimurung|Gunung Leuser|Manusela|Ada megalit di lembahnya.
+=Mamuju
+Mamuju adalah ibu kota provinsi?|Sulawesi Barat|Sulawesi Selatan|Sulawesi Tengah|Sulawesi Tenggara|Mekar dari Sulawesi Selatan.
+Perahu layar cepat khas suku Mandar?|Sandeq|Pinisi|Kora-kora|Jukung|Sandeq berarti runcing.
+Tanaman perkebunan andalan Sulawesi Barat?|Kakao|Teh|Tembakau|Apel|Banyak petani menanam kakao.
+Tahun Provinsi Sulawesi Barat terbentuk?|2004|1999|2012|2022|Diresmikan lewat UU tahun 2004.
+Pahlawan nasional wanita asal Mandar?|Andi Depu|Opu Daeng Risadju|Emmy Saelan|Colliq Pujie|Gelar diberikan tahun 2018.
+=Kendari
+Logam tambang andalan Sulawesi Tenggara?|Nikel|Timah|Tembaga|Perak|Bahan penting baterai.
+Makanan khas Tolaki dari sagu?|Sinonggi|Kapurung|Papeda|Sagu lempeng|Dimakan dengan kuah ikan.
+Kerajinan logam terkenal dari Kendari?|Perak|Kuningan|Besi tempa|Timah|Dikenal sebagai Kendari Werk.
+Pulau penghasil aspal alam di provinsi ini?|Buton|Muna|Wawonii|Kabaena|Aspal Buton sudah lama ditambang.
+Jembatan Teluk Kendari diresmikan tahun?|2020|2012|2016|2023|Diresmikan Oktober 2020.
+=Makassar
+Pantai ikon Makassar?|Losari|Kuta|Lovina|Manakarra|Tempat favorit melihat matahari terbenam.
+Sup daging berbumbu kacang khas Makassar?|Coto|Rawon|Soto Lamongan|Tengkleng|Disantap dengan ketupat.
+Sultan berjuluk Ayam Jantan dari Timur?|Hasanuddin|Baabullah|Iskandar Muda|Agung|Raja Gowa.
+Benteng bersejarah di tepi laut Makassar?|Rotterdam|Marlborough|Vastenburg|Oranye|Aslinya Benteng Ujung Pandang.
+Pangeran dari Jawa yang dimakamkan di Makassar?|Diponegoro|Mangkubumi|Sambernyawa|Trunojoyo|Wafat dalam pengasingan 1855.
+=Ambon
+Makanan pokok sagu khas Maluku?|Papeda|Tiwul|Nasi jagung|Sinonggi Jawa|Biasanya dengan ikan kuah kuning.
+Pahlawan asal Maluku di uang Rp1.000?|Pattimura|Nuku|Johannes Leimena|Kapitan Jongker|Nama aslinya Thomas Matulessy.
+Jembatan besar di Teluk Ambon?|Merah Putih|Siti Nurbaya|Soekarno|Kahayan|Diresmikan tahun 2016.
+Julukan UNESCO untuk Ambon sejak 2019?|Kota Musik|Kota Sastra|Kota Film|Kota Desain|Masuk jaringan kota kreatif.
+Pahlawan wanita muda dari Nusalaut?|Martha Christina Tiahahu|Cut Meutia|Nyi Ageng Serang|Maria Walanda Maramis|Berjuang sejak usia belasan.
+=Ternate
+Gunung api di Pulau Ternate?|Gamalama|Lokon|Soputan|Ibu|Pulau Ternate praktis satu gunung.
+Rempah yang membuat Maluku Utara diburu Eropa?|Cengkih|Kunyit|Jahe|Serai|Dulu sangat mahal di Eropa.
+Sultan yang mengusir Portugis dari Ternate?|Baabullah|Khairun Jamil|Nuku|Zainal Abidin Syah|Portugis pergi tahun 1575.
+Ilmuwan yang mengirim surat soal evolusi dari Ternate?|Alfred Russel Wallace|Charles Darwin|Junghuhn|Rumphius|Dikenal sebagai Letter from Ternate.
+Sajian ikan mentah khas Ternate?|Gohu ikan|Naniura|Lawar|Kinca|Dibumbui cabai dan jeruk.
+=Manokwari
+Manokwari adalah ibu kota provinsi?|Papua Barat|Papua|Papua Tengah|Maluku|Terletak di Teluk Doreri.
+Buah panjang merah khas Papua?|Buah merah|Matoa|Salak|Kedondong|Diolah jadi minyak.
+Pulau tempat penginjil pertama tiba tahun 1855?|Mansinam|Biak|Yapen|Numfor|Diperingati tiap 5 Februari.
+Pegunungan di Manokwari yang kaya cenderawasih?|Arfak|Cyclops|Foja|Sudirman|Surga pengamat burung.
+Burung Arfak yang menghias sarangnya?|Namdur polos|Maleo|Jalak Bali|Julang|Disebut juga burung pintar.
+=Sorong
+Sorong adalah gerbang menuju?|Raja Ampat|Wakatobi|Derawan|Karimunjawa|Lanjut naik kapal ke Waisai.
+Provinsi dengan ibu kota Sorong?|Papua Barat Daya|Papua Selatan|Papua Pegunungan|Maluku Utara|Terbentuk tahun 2022.
+Gugusan karst ikonik di Raja Ampat?|Wayag|Padar|Sianok|Rammang-Rammang|Sering muncul di foto wisata.
+Ibu kota Kabupaten Raja Ampat?|Waisai|Aimas|Teminabuan|Fef|Berada di Pulau Waigeo.
+Nama bandara di Sorong?|Domine Eduard Osok|Rendani|Frans Kaisiepo|Mopah|Sering disingkat DEO.
+=Jayapura
+Danau indah di dekat Jayapura?|Sentani|Paniai|Habema|Anggi|Ada festival tahunannya.
+Tifa adalah?|Alat musik pukul|Senjata|Rumah adat|Makanan|Tifa mirip gendang.
+Jembatan merah ikon Jayapura?|Youtefa|Ampera|Merah Putih|Barito|Diresmikan 2019.
+Nama Jayapura di masa Belanda?|Hollandia|Batavia|Fort de Kock|Buitenzorg|Sempat juga bernama Kota Baru.
+Tahun Papua menjadi tuan rumah PON XX?|2021|2016|2024|2012|Digelar Oktober 2021.
+=Merauke
+Kota paling timur dalam lagu nasional?|Merauke|Sabang|Miangas|Rote|Dari Sabang sampai Merauke.
+Rumah semut raksasa khas Merauke?|Musamus|Honai|Lumbung|Rumah pohon|Dibangun rayap dari tanah dan rumput.
+Taman nasional sabana di Merauke?|Wasur|Lorentz|Komodo|Baluran|Ada kanguru pohon dan rusa.
+Suku asli utama di Merauke?|Marind|Dani|Asmat Pesisir Utara|Sentani|Sering disebut Marind-Anim.
+Distrik perbatasan Merauke dengan Papua Nugini?|Sota|Skouw|Entikong|Motaain|Ada tugu kembar Sabang-Merauke.
+=Timika
+Perusahaan tambang besar di Mimika?|Freeport|Vale|Antam Pongkor|Newmont Batu Hijau|Menambang tembaga dan emas.
+Gunung bersalju tertinggi Indonesia?|Puncak Jaya|Kerinci|Semeru|Rinjani|Sekitar 4.884 meter.
+Tambang terbuka raksasa di pegunungan Mimika?|Grasberg|Batu Hijau|Soroako|Tanjung Enim|Kini banyak ditambang bawah tanah.
+Dua suku utama di wilayah Mimika?|Amungme dan Kamoro|Dani dan Yali|Asmat dan Muyu|Biak dan Serui|Amungme di gunung, Kamoro di pesisir.
+Taman nasional Warisan Dunia yang mencakup Puncak Jaya?|Lorentz|Wasur|Teluk Cenderawasih|Manusela|Diakui UNESCO tahun 1999.
+=Wamena
+Lembah terkenal tempat Wamena berada?|Baliem|Anai|Harau|Bada|Ada Festival Lembah Baliem.
+Rumah bulat beratap jerami?|Honai|Betang|Musalaki|Lopo|Hangat di udara pegunungan.
+Tas rajut Papua yang diakui UNESCO?|Noken|Koja|Anjat|Bakul|Diakui tahun 2012.
+Cara masak tradisional dengan batu panas?|Bakar batu|Pallubasa|Bambu gila|Asar|Jadi acara kebersamaan.
+Umbi makanan pokok masyarakat Baliem?|Hipere (ubi jalar)|Gembili|Suweg|Ganyong|Banyak jenisnya di lembah ini.
+=Denpasar
+Bali dijuluki Pulau?|Dewata|Seribu Masjid|Garam|Rempah|Juga disebut Island of Gods.
+Pantai di Denpasar untuk melihat matahari terbit?|Sanur|Kuta|Losari|Senggigi|Sanur menghadap timur.
+Pahlawan yang namanya dipakai bandara Bali?|I Gusti Ngurah Rai|I Gusti Ketut Jelantik|Untung Suropati|I Gusti Ketut Pudja|Gugur dalam Puputan Margarana.
+Sistem irigasi Bali Warisan Dunia UNESCO?|Subak|Surjan|Tadah hujan|Mapalus|Diakui tahun 2012.
+Tahun peristiwa Puputan Badung?|1906|1888|1925|1946|Perlawanan habis-habisan lawan Belanda.
+=Mataram
+Ayam bakar pedas khas Lombok?|Ayam Taliwang|Ayam Betutu|Ayam Pop|Ayam Goreng Kalasan|Berasal dari Karang Taliwang.
+Sirkuit MotoGP di Lombok?|Mandalika|Sentul|Sepang|Buriram|MotoGP digelar sejak 2022.
+Sayur pedas teman ayam Taliwang?|Plecing kangkung|Urap|Karedok|Gado-gado|Memakai sambal tomat terasi.
+Suku asli Pulau Lombok?|Sasak|Sumbawa|Bima|Tengger|Desa Sade jadi wisata budaya.
+Ulama Lombok yang jadi pahlawan nasional?|TGKH Zainuddin Abdul Madjid|Syekh Yusuf|Kiai Maja|Haji Agus Salim|Pendiri Nahdlatul Wathan.
+=Labuan Bajo
+Kadal raksasa khas daerah ini?|Komodo|Biawak air|Iguana|Soa-soa|Hanya ada alami di sekitar Flores.
+Labuan Bajo ada di pulau?|Flores|Sumbawa|Sumba|Timor|Ujung barat Flores.
+Pulau dengan pemandangan tiga teluk?|Padar|Rinca|Kanawa|Gili Trawangan|Favorit untuk foto matahari terbit.
+KTT yang digelar di Labuan Bajo pada 2023?|ASEAN|G20|APEC|OKI|Digelar Mei 2023.
+Desa adat berumah kerucut di Manggarai?|Wae Rebo|Bena|Ratenggaro|Boti|Perlu trekking untuk ke sana.
+=Serang
+Serang adalah ibu kota provinsi?|Banten|Jawa Barat|Lampung|Jakarta|Banten mekar tahun 2000.
+Hewan langka di Ujung Kulon?|Badak Jawa|Harimau Jawa|Gajah|Anoa|Bercula satu dan sangat langka.
+Sate khas Serang dari ikan?|Sate bandeng|Sate lilit|Sate klathak|Sate susu|Durinya dibuang lebih dulu.
+Sultan Banten yang gigih melawan VOC?|Ageng Tirtayasa|Trenggono|Ageng Hanyakrakusuma|Iskandar Muda|Namanya dipakai universitas di Banten.
+Mercusuar di Anyer menandai?|Titik nol jalan Daendels|Batas Sunda Kelapa|Letusan Galunggung|Akhir rel pertama|Jalan Raya Pos Anyer-Panarukan.
+=Semarang
+Gedung berpintu banyak di Semarang?|Lawang Sewu|Gedung Sate|Gedung Merdeka|Benteng Pendem|Artinya seribu pintu.
+Makanan gulung berisi rebung khas Semarang?|Lumpia|Risoles|Martabak|Lemper|Perpaduan rasa Tionghoa dan Jawa.
+Kelenteng yang terkait Laksamana Cheng Ho?|Sam Poo Kong|Tay Kak Sie|Boen Tek Bio|Kwan Sing Bio|Dikenal juga Gedung Batu.
+Kawasan bangunan kolonial di Semarang?|Kota Lama|Kota Tua|Kayutangan|Braga|Sering disebut Little Netherland.
+Tugu di Semarang untuk mengenang pertempuran 5 hari?|Tugu Muda|Tugu Pahlawan|Tugu Lilin|Tugu Proklamasi|Pertempuran Oktober 1945.
+=Yogyakarta
+Jalan paling terkenal di Yogyakarta?|Malioboro|Braga|Tunjungan|Slamet Riyadi|Pusat belanja dan jalan santai.
+Kue isi kacang hijau oleh-oleh Jogja?|Bakpia|Moci|Wingko|Getuk goreng|Pathok terkenal dengan bakpianya.
+Kawasan kerajinan perak di Jogja?|Kotagede|Kasongan|Manding|Laweyan|Bekas ibu kota Mataram Islam.
+Bapak Pendidikan Nasional asal Yogyakarta?|Ki Hadjar Dewantara|K.H. Ahmad Dahlan|Dr. Sutomo|Mohammad Syafei|Lahir 2 Mei, jadi Hardiknas.
+Sultan yang menjadi Wakil Presiden kedua RI?|Hamengku Buwono IX|Hamengku Buwono VIII|Hamengku Buwono X|Paku Alam VIII|Menjabat 1973-1978.
+=Bandung
+Gedung berpuncak tusuk sate di Bandung?|Gedung Sate|Gedung Merdeka|Villa Isola|Gedung Agung|Jadi kantor gubernur Jawa Barat.
+Kereta cepat Jakarta-Bandung bernama?|Whoosh|Argo Parahyangan|Feeder|Joglosemar|Beroperasi Oktober 2023.
+Jalan bersejarah penuh bangunan art deco?|Braga|Dago Atas|Cibaduyut|Cihampelas|Dulu pusat gaya hidup kota.
+Konferensi besar di Bandung tahun 1955?|Asia-Afrika|Gerakan Non-Blok|ASEAN|Meja Bundar|Digelar di Gedung Merdeka.
+Tokoh pendidikan perempuan asal Bandung?|Dewi Sartika|R.A. Kartini|Rasuna Said|Nyai Ahmad Dahlan|Mendirikan Sakola Istri.
+=Surabaya
+Jembatan yang menghubungkan Surabaya dan Madura?|Suramadu|Ampera|Barelang|Pasupati|Diresmikan 2009.
+Lambang Kota Surabaya?|Ikan sura dan buaya|Harimau dan elang|Banteng|Kuda laut|Sesuai nama Sura dan Baya.
+Rujak khas Surabaya memakai?|Cingur|Babat|Tunjang|Paru|Cingur adalah hidung dan bibir sapi.
+Tokoh yang berpidato membakar semangat 10 November?|Bung Tomo|Gubernur Suryo|Moestopo|Sungkono|Pidatonya disiarkan lewat radio.
+Nama hotel tempat insiden perobekan bendera 1945?|Yamato|Savoy Homann|Des Indes|Inna Garuda|Kini Hotel Majapahit.
+=Jakarta
+Monumen berpuncak lidah api emas?|Monas|Tugu Muda|Tugu Pahlawan|Jam Gadang|Tingginya 132 meter.
+Jajanan Betawi dari ketan dan telur?|Kerak telor|Serabi|Kue rangi|Clorot|Ramai saat Jakarta Fair.
+Seniman Betawi pemeran banyak film komedi?|Benyamin Sueb|Bing Slamet|Ateng|Gepeng|Namanya dipakai jalan di Kemayoran.
+Arsitek Masjid Istiqlal?|Friedrich Silaban|Soedarsono|Ciputra|Han Awal|Seorang Kristen Protestan asal Sumatra Utara.
+Tahun MRT Jakarta mulai beroperasi?|2019|2015|2017|2021|Jalur pertama Lebak Bulus-Bundaran HI.`.split('\n').reduce((c,l)=>{if(l[0]=='=')return CITYQ[l.slice(1)]=[],l.slice(1);CITYQ[c].push(l.split('|'));return c;},'');
+
+// angka di depan = tingkat (1 mudah, 2 sedang, 3 susah)
+const bank=s=>s.trim().split('\n').map(l=>{const p=l.slice(1).split('|');p.lvl=+l[0];return p;});
+const Q_TREN=bank(`
+1Tren catwalk remaja di Dukuh Atas tahun 2022?|Citayam Fashion Week|Jakarta Fashion Week|Blok M Runway|Sudirman Show|Berawal dari konten TikTok.
+1Permainan dua bola bertali yang viral awal 2023?|Lato-lato|Yoyo|Gasing|Bekel|Bunyinya "tek-tek" di mana-mana.
+1Nama kereta cepat Indonesia yang beroperasi 2023?|Whoosh|Bullet|Garuda Express|Nusantara Line|Rute Jakarta-Bandung.
+1Tradisi Riau asal tren "aura farming" 2025?|Pacu Jalur|Pacu Jawi|Karapan Sapi|Lompat Batu|Bocah penari di ujung perahu jadi viral.
+1Cokelat viral berisi pistachio dan kunafa?|Cokelat Dubai|Cokelat Swiss|Cokelat Turki|Cokelat Korea|Ramai di penghujung 2024.
+1Olahraga raket di lapangan berdinding kaca yang booming?|Padel|Squash|Pickleball|Tenis meja|Populer 2025 sampai 2026.
+1Film animasi Indonesia super laris Lebaran 2025?|Jumbo|Nussa|Si Juki|Adit Sopo Jarwo|Ditonton lebih dari 10 juta orang.
+1Boneka monster bergigi runcing yang diburu 2024?|Labubu|Furby|Sonny Angel|Molly|Antreannya sempat panjang.
+1Joget yang ramai saat kampanye Pilpres 2024?|Joget gemoy|Joget pargoy|Joget velocity|Joget dumang|Diiringi lagu "Oke Gas".
+1Kota tuan rumah KTT G20 Indonesia 2022?|Bali|Jakarta|Labuan Bajo|Yogyakarta|Digelar di Nusa Dua.
+2Penyanyi cilik "Ojo Dibandingke" di Istana 2022?|Farel Prayoga|Betrand Peto|Arsy Widianto|Tegar|Tampil saat HUT RI 2022.
+2Sirkuit tempat MotoGP kembali digelar 2022?|Mandalika|Sentul|Kemayoran|Ancol|Berada di Lombok.
+2Jenis roti ala Thailand yang viral awal 2024?|Milk bun|Salt bread|Croffle|Bagel|Sempat banyak dijadikan jastip.
+2Ibu kota baru tempat upacara HUT RI 2024?|IKN Nusantara|Sofifi|Banjarbaru|Jonggol|Berada di Kalimantan Timur.
+2Film komedi empat penjaga rumah hantu (2024)?|Agak Laen|Ngeri-Ngeri Sedap|Sekawan Limo|Cek Toko Sebelah|Sekuelnya lebih laris lagi.
+2Film horor desa terlaris tahun 2022?|KKN di Desa Penari|Sewu Dino|Pengabdi Setan 2|Ivanna|Tembus 10 juta penonton.
+2Atlet panjat tebing peraih emas Olimpiade Paris?|Veddriq Leonardo|Rahmad Adi|Kiromal Katibin|Rizki Juniansyah|Emas pertama RI di Paris.
+2Cabang olahraga emas Rizki Juniansyah di Paris?|Angkat besi|Panahan|Judo|Menembak|Kelas 73 kg.
+2Program makan untuk siswa yang dimulai 2025?|Makan Bergizi Gratis|Kartu Sembako|Susu Sekolah|Bansos Pangan|Dimulai Januari 2025.
+2Blok ekonomi yang dimasuki Indonesia awal 2025?|BRICS|OPEC|Uni Eropa|NATO|Resmi jadi anggota penuh.
+2Gaya edit foto AI ala studio Jepang yang viral 2025?|Ghibli|Pixar|Marvel|Toei|Ramai dibuat lewat chatbot.
+2Pelatih Timnas yang menggantikan Shin Tae-yong?|Patrick Kluivert|Luis Milla|Bima Sakti|Indra Sjafri|Ditunjuk Januari 2025.
+2Lagu viral Raim Laode yang meledak 2023?|Komang|Rungkad|Sial|Hati-Hati di Jalan|Ditulis untuk istrinya.
+2Penyanyi lagu "Sial" yang viral 2023?|Mahalini|Tiara Andini|Lyodra|Keisya Levronka|Ciptaannya meledak di TikTok.
+2Penyanyi "Hati-Hati di Jalan" (2022)?|Tulus|Pamungkas|Juicy Luicy|Fiersa Besari|Merajai tangga lagu 2022.
+2Olahraga gabungan lari dan stasiun fitness yang tren 2026?|Hyrox|Parkour|Zumba|Aquathlon|Delapan kali lari diselingi latihan.
+1Aplikasi video pendek tempat banyak tren lahir?|TikTok|LinkedIn|Zoom|Discord|Jadi mesin tren utama.
+1Minuman hijau Jepang yang jadi tren kafe?|Matcha|Hojicha latte|Taro|Red velvet|Matcha latte ada di mana-mana.
+1Kawasan Jaksel yang jadi pusat jajanan viral?|Blok M|Glodok|Cikini|Sunter|Ramai lagi sejak MRT beroperasi.
+2Penyanyi lagu "Alamak" (2025) bersama Adrian Khalif?|Rizky Febian|Mahalini|Ari Lasso|Nadin Amizah|Sering jadi latar video manis.
+2Istilah belanja lewat titipan orang?|Jastip|COD|Paylater|Preloved|Singkatan jasa titip.
+1Gerai tumbler kopi yang dramanya viral di KRL 2025?|Tuku|Janji Jiwa|Fore|Kenangan|Drama tumbler hilang.
+3Nama bocah penari Pacu Jalur yang mendunia?|Rayyan Arkan Dikha|Farel Prayoga|Abdul Rozak|Coki Alfarizi|Asal Kuantan Singingi.
+3Lagu pengiring video viral "aura farming"?|Young Black & Rich|APT.|Die With A Smile|Espresso|Lagu milik Melly Mike.
+3Sutradara film Jumbo?|Ryan Adriandhy|Joko Anwar|Angga Sasongko|Ernest Prakasa|Debut film panjangnya.
+3Sutradara Agak Laen: Menyala Pantiku?|Muhadkly Acho|Bene Dion|Hanung Bramantyo|Awi Suryadi|Sekuel yang tayang 2025.
+3Film yang memimpin daftar terlaris Indonesia pada 2026?|Agak Laen: Menyala Pantiku|Jumbo|KKN di Desa Penari|Dilan 1990|Tembus 11 juta penonton.
+3Peraih perunggu bulu tangkis Olimpiade Paris?|Gregoria Mariska Tunjung|Apriyani Rahayu|Putri KW|Jonatan Christie|Tunggal putri.
+3Tanggal Prabowo dilantik sebagai presiden?|20 Oktober 2024|17 Agustus 2024|14 Februari 2024|1 Januari 2025|Berpasangan dengan Gibran.
+3Kabupaten asal tradisi Pacu Jalur?|Kuantan Singingi|Kampar|Siak|Indragiri Hulu|Digelar di Sungai Kuantan.
+1Jajanan bola tepung kenyal isi pedas asal Sunda?|Cireng isi|Kue cubit|Onde-onde|Klepon|Cireng terus naik kelas.
+2Aplikasi pembayaran dengan satu kode QR nasional?|QRIS|BI-FAST|SNAP|GPN|Kini bisa dipakai di beberapa negara.
+1Tren lari pagi bersama teman-teman disebut?|Fun run komunitas|Triathlon|Orienteering|Hiking|Klub lari tumbuh di banyak kota.
+2Acara pameran tahunan Jakarta di Kemayoran?|Jakarta Fair|Indofest|IIMS Surabaya|Pasar Seni|Biasa disebut PRJ.
+2Festival musik jazz tahunan besar di Jakarta?|Java Jazz|Ngayogjazz|Prambanan Jazz|Jazz Gunung|Digelar sejak 2005.
+3Jumlah provinsi Indonesia sejak akhir 2022?|38|34|36|40|Bertambah lewat pemekaran Papua.
+2Gerakan anak muda meramaikan salat Subuh berjemaah 2026?|Men of Fajr|Subuh Squad|Dawn Club|Fajar Run|Ramai di media sosial.
+1Kamera jadul yang kembali tren untuk foto estetik?|Kamera digital saku|Kamera obscura|CCTV|Drone|Disebut tren digicam.
+2Aktivitas olahraga studio dengan alat reformer yang tren?|Pilates|Yoga udara|Muay Thai|Barre dance|Ramai 2024 sampai 2026.
+3Tahun Jumbo tayang di bioskop?|2025|2023|2024|2026|Tayang saat Lebaran.
+`);
+const Q_BANGSA=bank(`
+1Dasar negara Indonesia?|Pancasila|UUD 1945|GBHN|Proklamasi|Lima sila.
+1Semboyan negara Indonesia?|Bhinneka Tunggal Ika|Tut Wuri Handayani|Jalesveva Jayamahe|Merdeka atau Mati|Berbeda-beda tetapi satu.
+1Tanggal Proklamasi Kemerdekaan?|17 Agustus 1945|1 Juni 1945|28 Oktober 1928|10 November 1945|Dibacakan di Jakarta.
+1Pencipta lagu Indonesia Raya?|W.R. Supratman|C. Simanjuntak|Ismail Marzuki|H. Mutahar|Pertama diperdengarkan 1928.
+1Lambang sila pertama?|Bintang|Rantai|Pohon beringin|Padi dan kapas|Ketuhanan Yang Maha Esa.
+1Lambang sila ketiga?|Pohon beringin|Kepala banteng|Rantai|Bintang|Persatuan Indonesia.
+1Lambang sila kelima?|Padi dan kapas|Bintang|Banteng|Beringin|Keadilan sosial.
+1Presiden pertama Indonesia?|Soekarno|Mohammad Hatta|Soeharto|Sutan Sjahrir|Menjabat sejak 1945.
+1Hari Sumpah Pemuda?|28 Oktober|20 Mei|2 Mei|22 Desember|Tahun 1928.
+1Lambang negara Indonesia?|Garuda Pancasila|Elang Jawa|Banteng|Komodo|Dirancang tim pimpinan Sultan Hamid II.
+1Hari Pahlawan diperingati tanggal?|10 November|17 Agustus|1 Oktober|5 Oktober|Mengenang pertempuran Surabaya.
+2Lambang sila kedua?|Rantai|Bintang|Banteng|Kapas|Kemanusiaan yang adil dan beradab.
+2Lambang sila keempat?|Kepala banteng|Beringin|Rantai|Padi|Kerakyatan dan musyawarah.
+2Hari lahir Pancasila?|1 Juni|18 Agustus|22 Juni|1 Oktober|Pidato Soekarno 1945.
+2Hari Kebangkitan Nasional?|20 Mei|2 Mei|28 Oktober|10 November|Berdirinya Budi Utomo 1908.
+2Wakil presiden pertama RI?|Mohammad Hatta|Adam Malik|Sri Sultan HB IX|Umar Wirahadikusumah|Juga Bapak Koperasi.
+2Penjahit bendera pusaka?|Fatmawati|Kartini|Trimurti|Inggit Garnasih|Dijahit tahun 1944-1945.
+2Pengetik naskah Proklamasi?|Sayuti Melik|Sukarni|Chaerul Saleh|B.M. Diah|Di rumah Laksamana Maeda.
+2Lembaga yang berwenang mengubah UUD?|MPR|DPR|DPD|Mahkamah Konstitusi|Sesuai Pasal 3 dan 37.
+2Lembaga penguji undang-undang terhadap UUD?|Mahkamah Konstitusi|Mahkamah Agung|Komisi Yudisial|BPK|Putusannya final.
+2Masa jabatan presiden satu periode?|5 tahun|4 tahun|6 tahun|7 tahun|Maksimal dua periode.
+2Lembaga pemeriksa keuangan negara?|BPK|KPK|OJK|BPKP Daerah|BPK bebas dan mandiri.
+2Warna bendera Indonesia dan artinya berani serta?|Suci|Damai|Setia|Makmur|Merah berani, putih suci.
+2Lagu "Padamu Negeri" diciptakan?|Kusbini|Ismail Marzuki|C. Simanjuntak|L. Manik|Lagu wajib nasional.
+2ASEAN berdiri di kota?|Bangkok|Jakarta|Manila|Singapura|Tahun 1967.
+2Tokoh Indonesia pendiri ASEAN?|Adam Malik|Subandrio|Mochtar Kusumaatmadja|Ali Alatas|Menandatangani Deklarasi Bangkok.
+2Hari Kesaktian Pancasila?|1 Oktober|30 September|5 Oktober|1 Juni|Setelah peristiwa 1965.
+2Hari ulang tahun TNI?|5 Oktober|1 Juli|10 November|19 Desember|Berawal dari TKR 1945.
+2Bahasa persatuan ditegaskan dalam?|Sumpah Pemuda|Piagam Jakarta|Dekrit 1959|Supersemar|Bahasa Indonesia.
+2Ibu kota sementara RI sejak Januari 1946?|Yogyakarta|Bukittinggi|Bandung|Surakarta|Pindah demi keamanan.
+2Perundingan 1949 di Den Haag?|Konferensi Meja Bundar|Linggarjati|Renville|Roem-Royen|Belanda mengakui kedaulatan.
+2Asas pemilu selain Luber?|Jujur dan adil|Cepat dan murah|Terbuka dan akbar|Tertib dan aman|Disingkat Luber Jurdil.
+3Pasal UUD 1945 tentang bentuk negara kesatuan?|Pasal 1|Pasal 18|Pasal 27|Pasal 33|Ayat 1: kesatuan berbentuk republik.
+3Pasal UUD tentang bumi dan air dikuasai negara?|Pasal 33|Pasal 31|Pasal 34|Pasal 29|Untuk kemakmuran rakyat.
+3Pasal UUD tentang hak mendapat pendidikan?|Pasal 31|Pasal 28B|Pasal 32|Pasal 34|Anggaran minimal 20 persen.
+3Ketua BPUPKI?|Radjiman Wedyodiningrat|Soekarno|Soepomo|Mohammad Yamin|Dibentuk 1945.
+3Berapa anggota Panitia Sembilan yang diketuai Soekarno?|9|7|11|19|Menghasilkan Piagam Jakarta.
+3Tanggal UUD 1945 disahkan?|18 Agustus 1945|17 Agustus 1945|1 Juni 1945|22 Juni 1945|Disahkan PPKI.
+3Tahun Dekrit Presiden kembali ke UUD 1945?|1959|1955|1950|1966|Tanggal 5 Juli.
+3Tahun pemilu pertama Indonesia?|1955|1950|1959|1971|Memilih DPR dan Konstituante.
+3Berapa kali UUD 1945 diamendemen?|4|2|3|5|Tahun 1999 sampai 2002.
+3Deklarasi yang menegaskan Indonesia negara kepulauan?|Djuanda|Bangkok|Balibo|Bogor|Tahun 1957.
+3Presiden Pemerintah Darurat RI 1948?|Sjafruddin Prawiranegara|Assaat|Amir Sjarifuddin|Sutan Sjahrir|Berkedudukan di Sumatra.
+3Jumlah bulu sayap Garuda Pancasila tiap sisi?|17|8|19|45|Melambangkan tanggal 17.
+3Jumlah bulu ekor Garuda?|8|17|19|45|Melambangkan bulan Agustus.
+3Organisasi pemuda modern pertama 1908?|Budi Utomo|Sarekat Islam|Indische Partij|Perhimpunan Indonesia|Lahir 20 Mei.
+3Pencipta lagu "Hari Merdeka"?|H. Mutahar|Kusbini|W.R. Supratman|Gesang|Juga pendiri Paskibraka.
+3Tahun Indonesia menjadi anggota PBB?|1950|1945|1949|1955|Anggota ke-60.
+2Lagu kebangsaan pertama kali diperdengarkan pada?|Kongres Pemuda II 1928|Proklamasi 1945|Sidang BPUPKI|Asian Games 1962|Dimainkan dengan biola.
+3Rumah tempat naskah Proklamasi dirumuskan milik?|Laksamana Maeda|Jenderal Imamura|Djiaw Kie Siong|Ahmad Subardjo|Di Jalan Imam Bonjol.
+`);
+// IPA kelas 6 SD sampai 8 SMP (untuk penjara)
+const Q_IPA=bank(`
+1Proses tumbuhan membuat makanan?|Fotosintesis|Respirasi|Transpirasi|Fermentasi|Butuh cahaya, air, dan CO2.
+1Organ pemompa darah?|Jantung|Paru-paru|Hati|Ginjal|Memompa ke seluruh tubuh.
+1Gas yang kita hirup untuk bernapas?|Oksigen|Nitrogen|Karbon dioksida|Hidrogen|Dipakai sel untuk energi.
+1Rumus kimia air?|H2O|CO2|O2|NaCl|Dua hidrogen satu oksigen.
+1Planet terdekat dari Matahari?|Merkurius|Venus|Mars|Bumi|Orbitnya paling kecil.
+1Satuan gaya?|Newton|Joule|Watt|Pascal|Disingkat N.
+1Perubahan es menjadi air?|Mencair|Menguap|Membeku|Menyublim|Padat ke cair.
+1Bagian tumbuhan penyerap air?|Akar|Daun|Bunga|Buah|Lewat rambut akar.
+2Rumus kimia garam dapur?|NaCl|KCl|CaCO3|NaOH|Natrium klorida.
+2Bagian sel tempat respirasi?|Mitokondria|Ribosom|Vakuola|Kloroplas|Penghasil energi.
+2pH larutan netral?|7|0|1|14|Air murni netral.
+2Benda bermassa 2 kg dipercepat 3 m/s². Gayanya?|6 N|5 N|1,5 N|9 N|F = m × a.
+2Jarak 120 m ditempuh 20 s. Kecepatannya?|6 m/s|5 m/s|8 m/s|10 m/s|v = s / t.
+2Perubahan gas menjadi padat?|Mengkristal|Mengembun|Menguap|Melebur|Contohnya pembentukan salju.
+2Enzim di mulut pengurai amilum?|Amilase|Pepsin|Lipase|Tripsin|Ada di air liur.
+2Lapisan pelindung dari sinar UV?|Ozon|Troposfer|Nitrogen|Awan|Ada di stratosfer.
+3Nomor atom karbon?|6|8|12|14|Punya 6 proton.
+3Tekanan 100 N pada luas 2 m²?|50 Pa|200 Pa|102 Pa|98 Pa|P = F / A.
+3Usaha gaya 10 N sejauh 5 m?|50 J|15 J|2 J|5 J|W = F × s.
+3Jaringan pengangkut air pada tumbuhan?|Xilem|Floem|Epidermis|Kambium|Floem membawa hasil fotosintesis.
+3Simbol kimia unsur besi?|Fe|Be|B|F|Dari kata Latin ferrum.
+3Massa 500 g, volume 250 cm³. Massa jenisnya?|2 g/cm³|0,5 g/cm³|750 g/cm³|1,25 g/cm³|Massa dibagi volume.
+`);
+// matematika dibuat acak supaya tidak bisa dihafal
+function mathQ(r){const n=(a,b)=>a+Math.floor(r()*(b-a+1));let q,a,e;
+ switch(n(0,5)){
+  case 0:{const x=n(2,9),y=n(3,12),z=n(5,30);q=`Berapa ${x} × ${y} + ${z}?`;a=x*y+z;e='Kalikan dulu, lalu tambah.';break;}
+  case 1:{const x=n(2,12),m=n(2,9),b=n(1,20);q=`Jika ${m}x + ${b} = ${m*x+b}, maka x = ?`;a=x;e=`x = (${m*x+b} − ${b}) ÷ ${m}`;break;}
+  case 2:{const p=[10,20,25,50,75][n(0,4)],v=n(2,12)*20;q=`${p}% dari ${v} adalah?`;a=v*p/100;e=`${p}/100 × ${v}`;break;}
+  case 3:{const p=n(6,20),l=n(3,12);q=`Luas persegi panjang ${p} cm × ${l} cm (cm²)?`;a=p*l;e='Luas = panjang × lebar.';break;}
+  case 4:{const x=n(3,12),y=n(2,9);q=`Berapa ${x}² − ${y}²?`;a=x*x-y*y;e=`${x*x} − ${y*y}`;break;}
+  default:{const x=n(-15,15),y=n(2,20);q=`Berapa (${x}) − ${y}?`;a=x-y;e='Mengurangi berarti geser ke kiri.';}}
+ const s=new Set([a]);while(s.size<4)s.add(a+(n(0,1)?1:-1)*n(1,9));
+ const o=[q,...[...s].map(String),e];o.lvl=2;return o;}
+
+const CHANCE_RAW=`Tiket promo tengah malam. Maju ke START.|goto|0
+Nonton konser di ibu kota. Maju ke Jakarta.|city|Jakarta
+Liburan dadakan. Maju ke Denpasar.|city|Denpasar
+Kejar penerbangan. Maju ke bandara atau pelabuhan terdekat.|nearair
+Dompet ketinggalan. Mundur 3 kotak.|back|3
+Terjaring razia besar. Langsung ke penjara.|jail
+Kenalan orang dalam. Simpan kartu Bebas Penjara.|card
+Kontenmu viral. Terima 100.|money|100
+Kena tilang. Bayar 50.|money|-50
+Ulang tahunmu, kamu yang traktir. Bayar 20 ke tiap pemain.|each|-20
+Kamu diundang ke acara TV. Maju ke Panggung Kuis.|goto|44
+Musim renovasi. Bayar 20 per rumah dan 60 per hotel.|repair
+Ikut Pacu Jalur. Maju ke Pekanbaru.|city|Pekanbaru
+Kulineran pempek. Maju ke Palembang.|city|Palembang
+Wisuda teman di Jogja. Maju ke Yogyakarta.|city|Yogyakarta
+Diving di Bunaken. Maju ke Manado.|city|Manado
+Lihat komodo. Maju ke Labuan Bajo.|city|Labuan Bajo
+Proyek di Surabaya. Maju ke Surabaya.|city|Surabaya
+Nonton MotoGP. Maju ke Mataram.|city|Mataram
+Mudik mendadak. Maju ke Medan.|city|Medan
+GPS ngaco. Mundur 2 kotak.|back|2
+Jalan ditutup karnaval. Mundur 4 kotak.|back|4
+Salah naik kereta. Mundur 5 kotak.|back|5
+Mampir ngopi. Mundur 1 kotak.|back|1
+Menang give away. Terima 60.|money|60
+Jastipmu laris. Terima 80.|money|80
+Jualan thrift untung. Terima 45.|money|45
+Dapat endorse sambal. Terima 90.|money|90
+Juara turnamen padel. Terima 70.|money|70
+Nemu uang di jaket lama. Terima 20.|money|20
+Ban bocor di tol. Bayar 25.|money|-25
+HP jatuh ke kloset. Bayar 70.|money|-70
+Checkout tengah malam. Bayar 40.|money|-40
+Tiket konser kena calo. Bayar 60.|money|-60
+Salah transfer. Bayar 35.|money|-35
+Parkir liar diderek. Bayar 45.|money|-45
+Kalah taruhan tebak skor. Traktir 15 tiap pemain.|each|-15
+Patungan kado dibalikin. Terima 10 dari tiap pemain.|each|10
+Kamu jadi panitia reuni. Terima 15 dari tiap pemain.|each|15
+Lupa bayar makan bareng. Bayar 10 ke tiap pemain.|each|-10
+Teman baik menitip kartu. Simpan Bebas Penjara.|card
+Bantu pak RT, dapat surat sakti. Simpan Bebas Penjara.|card
+Atap bocor semua. Bayar 15 per rumah dan 45 per hotel.|repair
+Cuan dari saldo lama. Terima 55.|money|55
+Kabur dari kondangan tanpa amplop? Bayar 30.|money|-30
+Konten masakmu ditonton jutaan. Terima 120.|money|120
+Ketinggalan kapal. Maju ke bandara atau pelabuhan terdekat.|nearair
+Promo naik kapal. Maju ke bandara atau pelabuhan terdekat.|nearair
+Healing ke ujung barat. Maju ke Banda Aceh.|city|Banda Aceh
+Tugas ke timur. Maju ke Jayapura.|city|Jayapura`;
+const FUND_RAW=`Arisanmu keluar. Terima 100.|money|100
+THR cair. Terima 75.|money|75
+Cashback belanja. Terima 25.|money|25
+Bayar iuran keamanan 20.|money|-20
+Servis AC di rumah. Bayar 40.|money|-40
+Jajan kebablasan. Bayar 30.|money|-30
+Menang lomba 17-an. Terima 50.|money|50
+Jual kambing kurban. Terima 90.|money|90
+Uang kos bulan ini. Bayar 60.|money|-60
+Dapat beasiswa. Terima 110.|money|110
+Sumbangan bencana. Bayar 35.|money|-35
+Panen mangga. Terima 30.|money|30
+Deviden koperasi. Terima 65.|money|65
+Berobat flu. Bayar 25.|money|-25
+Kondangan beruntun. Bayar 45.|money|-45
+Lomba karaoke RT. Terima 40.|money|40
+Celengan ayam dipecah. Terima 55.|money|55
+Restitusi pajak cair. Terima 85.|money|85
+Listrik melonjak. Bayar 50.|money|-50
+Air ledeng nunggak. Bayar 20.|money|-20
+Honor jadi MC. Terima 70.|money|70
+Ongkos kirim nyasar. Bayar 15.|money|-15
+Kembalian belanja. Terima 15.|money|15
+Juara cerdas cermat. Terima 95.|money|95
+Beli seragam panitia. Bayar 30.|money|-30
+Warisan sepeda tua dijual. Terima 60.|money|60
+Ganti kaca tetangga. Bayar 55.|money|-55
+Uang lembur. Terima 80.|money|80
+Ulang tahunmu. Terima 10 dari tiap pemain.|each|10
+Halalbihalal, dapat 15 dari tiap pemain.|each|15
+Kamu kalah suit. Traktir 10 tiap pemain.|each|-10
+Syukuran rumah. Bayar 15 ke tiap pemain.|each|-15
+Jual tiket nobar. Terima 20 dari tiap pemain.|each|20
+Pinjam charger sampai rusak. Bayar 10 tiap pemain.|each|-10
+Perbaikan jalan kampung. Bayar 20 per rumah dan 50 per hotel.|repair
+Cat ulang serentak. Bayar 10 per rumah dan 40 per hotel.|repair
+Surat bebas dari kelurahan. Simpan Bebas Penjara.|card
+Jadi relawan teladan. Simpan Bebas Penjara.|card
+Salah sangka warga. Langsung ke penjara.|jail
+Gotong royong selesai, pulang lewat START.|goto|0
+Acara adat di Padang. Maju ke Padang.|city|Padang
+Pesta Kesenian. Maju ke Denpasar.|city|Denpasar
+Festival Losari. Maju ke Makassar.|city|Makassar
+Asia Afrika Festival. Maju ke Bandung.|city|Bandung
+Dugderan. Maju ke Semarang.|city|Semarang
+Pesta durian di Pontianak. Maju ke Pontianak.|city|Pontianak
+Undangan Panggung Kuis. Maju ke sana.|goto|44
+Istirahat dulu, mundur 2 kotak.|back|2
+Antre sembako, mundur 3 kotak.|back|3
+Rapat RT dekat terminal. Maju ke bandara atau pelabuhan terdekat.|nearair`;
+const cardList=s=>s.split('\n').map(l=>{const [t,f,v]=l.split('|');return [t,f,v==null?undefined:f=='city'?v:+v];});
+const CHANCE=cardList(CHANCE_RAW),FUND=cardList(FUND_RAW);
+
+// BUNYI LUCU, disintesis langsung (tanpa file audio)
+let AC=null,muted=false;try{muted=localStorage.getItem('jr_mute')=='1';}catch(e){}
+function audio(){if(muted||typeof window=='undefined')return null;const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=AC||new C();if(AC.state=='suspended')AC.resume();return AC;}
+document.addEventListener&&document.addEventListener('pointerdown',()=>audio());
+function tone(f,to,dur,type='square',vol=.12,at=0){const a=audio();if(!a)return;const t=a.currentTime+at,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to!==f)o.frequency.exponentialRampToValueAtTime(Math.max(20,to),t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(a.destination);o.start(t);o.stop(t+dur+.02);}
+function noise(dur,freq,vol=.2,at=0){const a=audio();if(!a)return;const t=a.currentTime+at,n=Math.floor(a.sampleRate*dur),b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=freq;g.gain.value=vol;s.connect(f).connect(g).connect(a.destination);s.start(t);}
+const seq=(notes,step,dur,type,vol)=>notes.forEach((f,i)=>f&&tone(f,f,dur,type,vol,i*step));
+const SFX={
+ rattle:()=>{noise(.05,1500+Math.random()*2500,.35);tone(200+Math.random()*300,120,.05,'triangle',.08);},
+ thud:()=>{tone(180,45,.22,'sine',.4);noise(.12,600,.4);},
+ hop:()=>tone(260+Math.random()*60,620,.11,'sine',.14),
+ bike:()=>{tone(1800,1800,.06,'sine',.08);tone(2200,2200,.08,'sine',.08,.07);},
+ motor:()=>{tone(70,160,.18,'sawtooth',.1);},
+ heli:()=>{for(let i=0;i<3;i++)noise(.05,220,.5,i*.07);},
+ horn:()=>{tone(415,415,.14,'square',.1);tone(330,330,.14,'square',.1);tone(415,415,.3,'square',.1,.2);tone(330,330,.3,'square',.1,.2);},
+ coins:()=>{for(let i=0;i<7;i++)tone(1400+Math.random()*900,2600,.07,'triangle',.11,i*.065);},
+ kaching:()=>{noise(.08,3000,.3);tone(1568,1568,.35,'triangle',.16,.08);tone(2093,2093,.45,'triangle',.14,.16);},
+ tada:()=>{seq([523,659,784],.09,.14,'square',.09);tone(1046,1046,.5,'square',.1,.27);},
+ wahwah:()=>{[[311,293],[293,277],[277,262],[262,180]].forEach(([a,b],i)=>tone(a,b,i==3?.6:.22,'sawtooth',.11,i*.26));},
+ sad:()=>{tone(400,90,.7,'sawtooth',.12);},
+ siren:()=>{for(let i=0;i<4;i++){tone(600,900,.18,'square',.08,i*.36);tone(900,600,.18,'square',.08,i*.36+.18);}},
+ fanfare:()=>{seq([392,392,392,523,0,466,523,659],.12,.16,'square',.09);},
+ gavel:()=>{for(let i=0;i<3;i++){noise(.06,900,.7,i*.18);tone(220,80,.1,'sine',.35,i*.18);}SFX.later(SFX.kaching,600);},
+ shuffle:()=>{for(let i=0;i<14;i++)noise(.04,2500+i*120,.3,i*.085);},
+ flip:()=>{tone(300,1200,.18,'sine',.16);noise(.1,4000,.25);},
+ ding:()=>{tone(880,880,.18,'triangle',.18);tone(1320,1320,.4,'triangle',.16,.14);},
+ tick:()=>tone(1000,1000,.04,'square',.09),
+ blip:n=>tone(400+(n||0)%24*40,700+(n||0)%24*40,.09,'square',.09),
+ boing:()=>{tone(150,500,.12,'sine',.2);tone(500,200,.25,'sine',.16,.12);},
+ laugh:()=>{for(let i=0;i<6;i++)tone(620-i*35,480-i*35,.09,'sawtooth',.09,i*.11);},
+ scream:()=>tone(500,1700,.5,'sawtooth',.09),
+ clap:()=>{for(let i=0;i<6;i++)noise(.05,1800,.55,i*.1+Math.random()*.03);},
+ later:(f,ms)=>setTimeout(f,ms),
+};
+function sfx(name,a){if(muted||!SFX[name])return;try{SFX[name](a);}catch(e){}}
+const EMOSFX={'😂':'laugh','🔥':'boing','😱':'scream','👏':'clap','💸':'coins','🙏':'ding'};
+
 // MESIN ATURAN (dipegang host)
 const START_CASH=50, SALARY=200, FINE=50, N=BOARD.length;
 const COLORS=['#ff5a5f','#2f9bff','#22c55e','#f59e0b','#a855f7','#14b8a6'];
@@ -158,10 +648,13 @@ function newGame(seats,opts={}){
  const G={players:seats.map((s,i)=>({name:s.name,bot:!!s.bot,color:COLORS[i],cash:START_CASH,pos:0,veh:0,jail:0,jailAsked:false,cards:0,out:false,spent:0,disc:false,lap:0})),
   props:{},turn:0,phase:'roll',seq:0,dice:null,rn:0,bonus:0,doubles:0,again:false,round:1,fest:null,festNext:rint(6),
   auction:null,quiz:null,quizRes:null,debt:null,trade:null,offered:false,log:[],mv:[],mvn:0,pop:{n:0},winner:null,
-  limit:opts.minutes==null?45:opts.minutes, elapsed:0};
- G._={chance:shuffle([...CHANCE.keys()]),fund:shuffle([...FUND.keys()]),easy:[],hard:[],ans:null};
+  limit:opts.minutes==null?45:opts.minutes, elapsed:0, fx:[], fxn:0};
+ G._={used:{},city:{},hand:null,ans:null,exp:''};G.disc=null;G.pick=null;
  log(G,`Permainan dimulai. Giliran ${G.players[0].name}.`);return G;}
 function log(G,t){G.log.push(t);if(G.log.length>30)G.log.shift();}
+function emit(G,e){e.n=G.fxn=(G.fxn||0)+1;e.mv=G.mvn;(G.fx||(G.fx=[])).push(e);if(G.fx.length>14)G.fx.shift();}
+const payFx=(G,from,to,amt)=>{if(amt>0)emit(G,{type:'pay',from,to,amt});};
+function gain(G,p,amt){G.players[p].cash+=amt;payFx(G,null,p,amt);}
 function pop(G,title,text,icon,color){G.pop={n:G.pop.n+1,title,text,icon,color,p:G.turn};}
 const owner=(G,i)=>G.props[i]?G.props[i].o:null;
 const houses=(G,i)=>G.props[i]?G.props[i].h:0;
@@ -183,7 +676,7 @@ function worth(G,p){let v=G.players[p].cash;for(const k in G.props){const q=G.pr
 const alive=G=>G.players.map((p,i)=>i).filter(i=>!G.players[i].out);
 // bayar: penerima dibayar penuh, pengirim yang minus harus menutupnya
 function charge(G,p,amt,to){const P=G.players[p];if(!P.lap)amt=Math.max(0,Math.min(amt,P.cash)); // putaran pertama tidak bisa berutang
- P.cash-=amt;if(to!=null)G.players[to].cash+=amt;
+ P.cash-=amt;if(to!=null)G.players[to].cash+=amt;payFx(G,p,to==null?null:to,amt);
  if(P.cash<0){P.owes=to==null?null:to;}}
 function canBuild(G,p,i){const t=BOARD[i];if(t.type!='city'||owner(G,i)!==p||!fullGroup(G,p,t.group))return false;
  const h=houses(G,i);return h<3&&G.players[p].cash>=buildCost(i)&&groupTiles(t.group).every(k=>houses(G,k)>=h);}
@@ -205,7 +698,7 @@ function bankrupt(G,p){const P=G.players[p],to=P.owes;
  for(const k in G.props){if(G.props[k].o!==p)continue;
   if(to!=null&&!G.players[to].out){G.players[to].cash+=G.props[k].h*buildCost(+k)/2;G.props[k]={o:to,h:0};}else delete G.props[k];}
  if(to!=null)G.players[to].cash=Math.max(0,G.players[to].cash+P.cash);
- P.cash=0;P.out=true;P.veh=0;P.spent=0;log(G,`💥 ${P.name} bangkrut.`);pop(G,'Bangkrut',`${P.name} tersingkir dari permainan.`,'💥');}
+ P.cash=0;P.out=true;P.veh=0;P.spent=0;log(G,`💥 ${P.name} bangkrut.`);emit(G,{type:'banner',icon:'💥',title:'Bangkrut!',sub:P.name});pop(G,'Bangkrut',`${P.name} tersingkir dari permainan.`,'💥');}
 // pemain minus selain yang sedang jalan dibereskan otomatis
 function settle(G){
  for(const i of alive(G)){const P=G.players[i];if(P.cash<0&&i!==G.turn){autoRaise(G,i);if(P.cash<0)bankrupt(G,i);}}
@@ -224,53 +717,59 @@ function nextTurn(G){
  let n=G.turn;do{n=(n+1)%G.players.length;}while(G.players[n].out);
  if(n<=G.turn){G.round++;
   if(G.fest){G.fest=null;}
-  if(G.round%4==0){G.fest={side:G.festNext};G.festNext=rint(6);log(G,`🎉 Festival Daerah di sisi ${BOARD[G.fest.side*11].name}. Sewa dobel.`);}
+  if(G.round%4==0){G.fest={side:G.festNext};emit(G,{type:'banner',icon:'🎉',title:'Festival Daerah!',sub:'Sisi '+BOARD[G.festNext*11].name+': sewa dobel'});G.festNext=rint(6);log(G,`🎉 Festival Daerah di sisi ${BOARD[G.fest.side*11].name}. Sewa dobel.`);}
   else if(G.round%4==3)log(G,`📣 Ronde depan Festival di sisi ${BOARD[G.festNext*11].name}.`);}
- G.turn=n;G.phase='roll';G.doubles=0;G.again=false;G.dice=null;G.bonus=0;G.offered=false;G.quizRes=null;}
+ G.turn=n;G.players[n].jailAsked=false;G.disc=null;G.phase='roll';G.doubles=0;G.again=false;G.dice=null;G.bonus=0;G.offered=false;G.quizRes=null;}
 function toJail(G){const P=G.players[G.turn],from=P.pos;P.pos=11;P.jail=1;P.jailAsked=false;G.again=false;G.doubles=0;
- moveEv(G,from,11,null,true);log(G,`🚔 ${P.name} masuk penjara.`);pop(G,'Masuk penjara','Keluar dengan bayar 50, kartu, dadu kembar, atau kuis.','🚔');}
+ moveEv(G,from,11,null,true);emit(G,{type:'banner',icon:'🚔',title:'Masuk Penjara!',sub:P.name});log(G,`🚔 ${P.name} masuk penjara.`);pop(G,'Masuk penjara','Keluar dengan bayar 50, kartu, dadu kembar, atau kuis.','🚔');}
 function moveEv(G,from,to,dir,jump){G.mv.push({n:++G.mvn,p:G.turn,from,to,dir,jump:!!jump});if(G.mv.length>4)G.mv.shift();}
 function walk(G,steps){const P=G.players[G.turn],from=P.pos,to=((from+steps)%N+N)%N;
  const passed=steps>0&&from+steps>=N;if(passed)passStart(G,P);
  P.pos=to;moveEv(G,from,to,steps>0?1:-1);arrive(G,passed);}
-function passStart(G,P){P.lap++;P.cash+=SALARY;log(G,`${P.name} lewat START, +${SALARY}.`);}
+function passStart(G,P){P.lap++;gain(G,G.players.indexOf(P),SALARY);log(G,`${P.name} lewat START, +${SALARY}.`);}
 // kendaraan hanya ditawarkan saat melewati START
-function arrive(G,passed,mult){const c=upCost(G,G.turn);if(passed&&c!=null&&G.players[G.turn].cash>=c){G.pend=mult||0;G.phase='vehicle';return;}land(G,mult);}
-// kuis daerah: 3 soal tentang kota yang mau dibeli, tiap jawaban benar memotong harga 10%
-const DISC=10,ASK=3;
-const buyPrice=(G,i=G.players[G.turn].pos)=>Math.round(BOARD[i].price*(100-DISC*(G.dq&&G.dq.tile===i?G.dq.right:0))/100);
-function askCity(G){const q=QUIZ_CITY[BOARD[G.dq.tile].name][G.dq.order[G.dq.step]].split('|'),opts=shuffle(q.slice(1));G._.ans=opts.indexOf(q[1]);
- G.quiz={q:q[0],opts,kind:'city',step:G.dq.step};G.quizRes=null;G.phase='quiz';}
+function arrive(G,passed,mult){const c=upCost(G,G.turn);if(passed&&c!=null){G.pend=mult||0;G.phase='vehicle';return;}land(G,mult);}
+const RANGE=[null,[20,40],[40,70],[70,120]],PCT=[0,6,9,10];
+const lvlOf=(b,n)=>b.map(x=>{const p=x.slice();p.lvl=n;return p;});
+const GEO=()=>[...lvlOf(parseQ(QUIZ_EASY),1),...lvlOf(parseQ(QUIZ_HARD),3)];
+function draw(G,key,len){let st=G._.used[key];if(!st||!st.length)st=G._.used[key]=shuffle([...Array(len).keys()]);return st.pop();}
+function ask(G,kind,row,lvl){const opts=shuffle(row.slice(1,5));G._.ans=opts.indexOf(row[1]);G._.exp=row[5]||'';
+ let reward=0,penalty=0;
+ if(kind!='jail'&&kind!='disc'){const [a,b]=RANGE[lvl];reward=Math.round((a+rint(b-a+1))/5)*5;if(kind=='stage')reward*=2;penalty=Math.round(reward/2);}
+ G.quiz={q:row[0],opts,kind,lvl,reward,penalty,pct:kind=='disc'?PCT[lvl]:0,n:(G.quiz&&G.quiz.n||0)+1};G.quizRes=null;G.phase='quiz';}
 function startQuiz(G,kind){
- const hard=kind=='jail',key=hard?'hard':'easy',bank=parseQ(hard?QUIZ_HARD:QUIZ_EASY);
- if(!G._[key].length)G._[key]=shuffle([...bank.keys()]);
- const q=bank[G._[key].pop()],opts=shuffle(q.slice(1));G._.ans=opts.indexOf(q[1]);
- const reward=kind=='stage'?100:50,penalty=kind=='stage'?50:25;
- G.quiz={q:q[0],opts,kind,reward,penalty};G.quizRes=null;G.phase='quiz';}
+ if(kind=='jail'){if(RNG()<.5){const r=mathQ(RNG);return ask(G,kind,[r[0],r[1],r[2],r[3],r[4],r[5]],2);}const r=Q_IPA[draw(G,'ipa',Q_IPA.length)];return ask(G,kind,r,r.lvl);}
+ if(kind=='disc'){const list=CITYQ[BOARD[G.disc.tile].name],lv=G.disc.step+1,pool=lv==1?[0,1]:lv==2?[2,3]:[4],used=G._.city;
+  let free=pool.filter(k=>!used[G.disc.tile+':'+k]);if(!free.length){pool.forEach(k=>delete used[G.disc.tile+':'+k]);free=pool;}
+  const k=free[rint(free.length)];used[G.disc.tile+':'+k]=1;return ask(G,kind,list[k],lv);}
+ const b=kind=='tren'?Q_TREN:kind=='bangsa'?Q_BANGSA:GEO(),r=b[draw(G,kind,b.length)];ask(G,kind,r,r.lvl);}
+const buyPrice=(G,i)=>{const t=BOARD[i];return G.disc&&G.disc.tile===i?Math.round(t.price*(100-G.disc.pct)/100):t.price;};
 function desc(G,i){const t=BOARD[i],o=owner(G,i);
- if(t.type=='city'){const b=Math.round(t.price/10);return `${t.fest}. Harga ${t.price}, sewa ${b} (grup lengkap ${b*2}), rumah ${b*3}/${b*7}, hotel ${b*12}.`+(o!=null?` Milik ${G.players[o].name}, sewa sekarang ${rentOf(G,i)}.`:' Belum ada pemilik.');}
+ if(t.type=='city'){const b=Math.round(t.price/10);return `${t.fest}. Harga ${t.price}, sewa ${b} (grup lengkap ${b*2}), rumah ${b*3}/${b*7}, hotel ${b*12}.`+(o!=null?` Milik ${G.players[o].name}, sewa sekarang ${rentOf(G,i)}.`:' Belum ada pemilik. Jawab 3 soal untuk diskon sampai 25%.');}
  if(t.type=='air')return `${t.icon=='⚓'?'Pelabuhan':'Bandara'} di ${t.loc}. Harga 150. Sewa 25, 50, 100, 200 sesuai jumlah yang dimiliki.`+(o!=null?` Milik ${G.players[o].name}.`:'');
  if(t.type=='util')return `Harga 100. Sewa 4× dadu, atau 10× kalau punya dua.`+(o!=null?` Milik ${G.players[o].name}.`:'');
- return {start:`Lewat atau berhenti di sini dapat ${SALARY} dan bisa beli kendaraan.`,jail:'Hanya lewat. Santai saja.',showroom:'Dapat voucher diskon 50% untuk beli kendaraan saat lewat START.',free:'Istirahat. Tidak terjadi apa-apa.',stage:'Kuis hadiah dobel: benar +100, salah -50.',gojail:'Langsung ke penjara.',chance:'Ambil kartu Kesempatan.',fund:'Ambil kartu Dana Umum.',tax:`Bayar ${t.price} ke bank.`,quiz:'10 detik. Benar +50, salah atau telat -25.'}[t.type];}
+ return {start:`Lewat atau berhenti di sini dapat ${SALARY} dan bisa beli kendaraan.`,jail:'Hanya lewat. Santai saja.',showroom:'Dapat voucher diskon 50% untuk beli kendaraan saat lewat START.',free:'Istirahat. Tidak terjadi apa-apa.',stage:'Kuis geografi dengan hadiah dobel.',gojail:'Langsung ke penjara.',chance:'Pilih 1 dari 3 kartu Kesempatan.',fund:'Pilih 1 dari 3 kartu Dana Umum.',tax:`Bayar ${t.price} ke bank.`,quiz:'Jawab soal. Makin susah, hadiahnya makin besar.'}[t.type];}
 function land(G,mult){
  const p=G.turn,P=G.players[p],i=P.pos,t=BOARD[i];
  pop(G,t.name,desc(G,i),t.icon||'🏙️',t.type=='city'?GROUPS[t.group][0]:null);
  if(['city','air','util'].includes(t.type)){
   const o=owner(G,i);
-  if(o==null){if(!P.lap){G.pop.text='Putaran pertama belum bisa beli. Lewati START dulu. '+(t.fest||'');return after(G);}G.dq=t.type=='city'?{tile:i,step:0,right:0,order:shuffle([0,1,2])}:null;if(P.cash>=t.price*(100-(G.dq?DISC*ASK:0))/100){G.phase='buy';return;}startAuction(G,i);return;}
+  if(o==null){if(!P.lap){G.pop.text='Putaran pertama belum bisa beli. Lewati START dulu. '+(t.fest||'');return after(G);}G.disc=null;if(P.cash>=(t.type=='city'?Math.ceil(t.price*.75):t.price)){G.phase='buy';return;}startAuction(G,i);return;}
   if(o!==p){let r=rentOf(G,i,G.dice?G.dice[0]+G.dice[1]:7);if(mult)r*=mult;charge(G,p,r,o);log(G,`${P.name} bayar sewa ${r} ke ${G.players[o].name} (${t.name}).`);G.pop.text=`Bayar sewa ${r} ke ${G.players[o].name}. ${t.fest||''}`;}
   return after(G);}
  if(t.type=='tax'){charge(G,p,t.price);log(G,`${P.name} bayar pajak ${t.price}.`);return after(G);}
  if(t.type=='gojail'){toJail(G);return after(G);}
- if(t.type=='quiz')return startQuiz(G,'tile');
+ if(t.type=='quiz')return startQuiz(G,t.sub);
  if(t.type=='stage')return startQuiz(G,'stage');
  if(t.type=='showroom'){P.disc=true;return after(G);}
  if(t.type=='chance'||t.type=='fund')return drawCard(G,t.type);
  after(G);}
 function drawCard(G,kind){
- const deck=kind=='chance'?CHANCE:FUND;if(!G._[kind].length)G._[kind]=shuffle([...deck.keys()]);
- const [text,fx,v]=deck[G._[kind].pop()],p=G.turn,P=G.players[p],title=kind=='chance'?'Kesempatan':'Dana Umum',icon=kind=='chance'?'❓':'🎁';
- log(G,`${title}: ${text}`);
+ const deck=kind=='chance'?CHANCE:FUND;
+ G._.hand=[0,1,2].map(()=>deck[draw(G,kind,deck.length)]);G.pick={kind};G.phase='pick';}
+function pickCard(G,k){
+ const kind=G.pick.kind,hand=G._.hand,[text,fx,v]=hand[k],p=G.turn,P=G.players[p],title=kind=='chance'?'Kesempatan':'Dana Umum',icon=kind=='chance'?'❓':'🎁';
+ log(G,`${title}: ${text}`);emit(G,{type:'card',kind,p,k,texts:hand.map(c=>c[0])});G.pick=null;G._.hand=null;G.phase='end';
  const card=()=>pop(G,title,text,icon);
  const go=idx=>{const steps=(idx-P.pos+N)%N;walk(G,steps);G.pop.text=text+' → '+G.pop.text;};
  if(fx=='goto')return go(v);
@@ -280,25 +779,29 @@ function drawCard(G,kind){
  if(fx=='jail'){toJail(G);G.pop.text=text;return after(G);}
  card();
  if(fx=='card')P.cards++;
- else if(fx=='money'){if(v>0)P.cash+=v;else charge(G,p,-v);}
+ else if(fx=='money'){if(v>0)gain(G,p,v);else charge(G,p,-v);}
  else if(fx=='each'){for(const i of alive(G)){if(i===p)continue;if(v<0)charge(G,p,-v,i);else charge(G,i,v,p);}}
  else if(fx=='repair'){let c=0;for(const k in G.props)if(G.props[k].o===p){const h=G.props[k].h;c+=h==3?60:h*20;}if(c)charge(G,p,c);}
  after(G);}
-function startAuction(G,i){G.auction={tile:i,bid:0,high:null,passed:alive(G).filter(k=>!G.players[k].lap)};G.phase='auction';log(G,`🔨 Lelang ${BOARD[i].name}.`);}
+// buka di 60% harga; yang menolak beli tidak boleh ikut
+function startAuction(G,i,excl){const open=Math.ceil(BOARD[i].price*.6);G.auction={tile:i,bid:open,high:null,passed:alive(G).filter(k=>!G.players[k].lap||G.players[k].cash<open||k===excl)};G._.amax={};G.phase='auction';log(G,`🔨 Lelang ${BOARD[i].name}, buka ${open}.`);auctionCheck(G);}
 function endAuction(G){const a=G.auction;
- if(a.high!=null){G.players[a.high].cash-=a.bid;G.props[a.tile]={o:a.high,h:0};log(G,`🔨 ${G.players[a.high].name} menang lelang ${BOARD[a.tile].name} (${a.bid}).`);}
+ if(a.high!=null){G.players[a.high].cash-=a.bid;payFx(G,a.high,null,a.bid);emit(G,{type:'banner',icon:'🔨',title:'Terjual '+a.bid+'!',sub:BOARD[a.tile].name+' untuk '+G.players[a.high].name});G.props[a.tile]={o:a.high,h:0};log(G,`🔨 ${G.players[a.high].name} menang lelang ${BOARD[a.tile].name} (${a.bid}).`);}
  else log(G,`${BOARD[a.tile].name} tidak ada yang menawar.`);
  G.auction=null;after(G);}
 function auctionCheck(G){const a=G.auction;const rest=alive(G).filter(i=>!a.passed.includes(i)&&i!==a.high);if(!rest.length)endAuction(G);}
 function quizAnswer(G,choice){
- const p=G.turn,P=G.players[p],q=G.quiz,ok=choice===G._.ans,right=q.opts[G._.ans];
- G.quizRes={n:G.seq,ok,choice,correct:G._.ans};G.quiz=null;
- if(q.kind=='city'){const d=G.dq;d.step++;if(ok)d.right++;
-  if(ok)pop(G,'Benar!',`Diskon jadi ${d.right*DISC}%.`,'🎉');else pop(G,choice==null?'Waktu habis':'Salah',`Jawaban: ${right}.`,'😅');
-  if(d.step<ASK)askCity(G);else{log(G,`🎓 ${P.name} benar ${d.right} dari ${ASK}, diskon ${d.right*DISC}%.`);G.phase='buy';}return;}
- if(q.kind=='jail'){if(ok){P.jail=0;log(G,`🎓 ${P.name} bebas lewat kuis.`);pop(G,'Bebas!','Jawaban benar. Silakan lempar dadu.','🎉');}else pop(G,'Belum beruntung',`Jawaban benar: ${right}.`,'😅');G.phase='roll';return;}
- if(ok){P.cash+=q.reward;log(G,`🎯 ${P.name} benar, +${q.reward}.`);pop(G,'Benar!',`+${q.reward}`,'🎉');}
- else{charge(G,p,q.penalty);log(G,`🎯 ${P.name} salah, -${q.penalty}.`);pop(G,choice==null?'Waktu habis':'Salah',`-${q.penalty}. Jawaban: ${right}.`,'😅');}
+ const p=G.turn,P=G.players[p],q=G.quiz,ok=choice===G._.ans,right=q.opts[G._.ans],exp=G._.exp;
+ G.quizRes={n:G.seq,ok,choice,correct:G._.ans};
+ const gainTxt=q.kind=='jail'?(ok?'Bebas dari penjara!':'Coba lagi giliran depan'):q.kind=='disc'?(ok?`Diskon +${q.pct}%`:'Tidak dapat diskon'):(ok?`+${q.reward}`:`-${q.penalty}`);
+ emit(G,{type:'answer',p,ok,q:q.q,right,exp,text:gainTxt,late:choice==null});
+ if(q.kind=='disc'){if(ok)G.disc.pct+=q.pct;G.disc.step++;
+  if(G.disc.step<3)return startQuiz(G,'disc');
+  G.quiz=null;G.phase='buy';log(G,`🎓 ${P.name} dapat diskon ${G.disc.pct}%.`);return;}
+ G.quiz=null;
+ if(q.kind=='jail'){if(ok){P.jail=0;log(G,`🎓 ${P.name} bebas lewat kuis.`);}G.phase='roll';return;}
+ if(ok){gain(G,p,q.reward);log(G,`🎯 ${P.name} benar, +${q.reward}.`);}
+ else{charge(G,p,q.penalty);log(G,`🎯 ${P.name} salah, -${q.penalty}.`);}
  after(G);}
 function upCost(G,p){const P=G.players[p];if(P.veh>=4)return null;const c=VEH[P.veh+1].cost;return P.disc?c/2:c;}
 function doRoll(G){
@@ -321,29 +824,31 @@ function act(G,seat,m){
  switch(m.type){
   case 'roll': if(!mine||ph!='roll')return false; G.seq++;doRoll(G);return true;
   case 'bonus': if(!mine||ph!='bonus')return false; G.seq++;walk(G,G.dice[0]+G.dice[1]+(m.use?G.dice[2]:0));return true;
-  case 'payJail': if(!mine||ph!='roll'||!P.jail||P.cash<FINE)return false; P.cash-=FINE;P.jail=0;log(G,`${P.name} bayar ${FINE} dan bebas.`);break;
+  case 'payJail': if(!mine||ph!='roll'||!P.jail||P.cash<FINE)return false; P.cash-=FINE;payFx(G,seat,null,FINE);P.jail=0;log(G,`${P.name} bayar ${FINE} dan bebas.`);break;
   case 'cardJail': if(!mine||ph!='roll'||!P.jail||!P.cards)return false; P.cards--;P.jail=0;log(G,`${P.name} pakai kartu bebas.`);break;
   case 'quizJail': if(!mine||ph!='roll'||!P.jail||P.jailAsked)return false; P.jailAsked=true;G.seq++;startQuiz(G,'jail');return true;
-  case 'buy': {const c=buyPrice(G);if(!mine||ph!='buy'||P.cash<c)return false;const t=BOARD[P.pos];P.cash-=c;G.props[P.pos]={o:seat,h:0};log(G,`🏠 ${P.name} beli ${t.name} (${c}${c<t.price?', diskon '+G.dq.right*DISC+'%':''}).`);G.seq++;after(G);return true;}
-  case 'quizCity': if(!mine||ph!='buy'||!G.dq||G.dq.step)return false; G.seq++;askCity(G);return true;
-  case 'skip': if(!mine||ph!='buy')return false; G.seq++;startAuction(G,P.pos);return true;
-  case 'bid': {const a=G.auction;if(ph!='auction'||a.passed.includes(seat)||a.high===seat||![10,50].includes(m.inc))return false;const nb=a.bid+m.inc;if(nb>P.cash)return false;a.bid=nb;a.high=seat;G.seq++;auctionCheck(G);return true;}
+  case 'discQuiz': if(!mine||ph!='buy'||BOARD[P.pos].type!='city'||G.disc)return false; G.seq++;G.disc={tile:P.pos,pct:0,step:0};startQuiz(G,'disc');return true;
+  case 'buy': {if(!mine||ph!='buy'||P.cash<buyPrice(G,P.pos))return false;const t=BOARD[P.pos],cost=buyPrice(G,P.pos);G.disc=null;P.cash-=cost;payFx(G,seat,null,cost);G.props[P.pos]={o:seat,h:0};log(G,`🏠 ${P.name} beli ${t.name} (${cost}).`);G.seq++;after(G);return true;}
+  case 'skip': if(!mine||ph!='buy')return false; G.seq++;{const could=P.cash>=buyPrice(G,P.pos);G.disc=null;startAuction(G,P.pos,could?seat:undefined);}return true;
+  case 'bid': {const a=G.auction;if(ph!='auction'||a.passed.includes(seat)||a.high===seat||!(a.high==null?[0,1,2,5]:[1,2,5]).includes(m.inc))return false;const nb=a.bid+m.inc;if(nb>P.cash)return false;a.bid=nb;a.high=seat;G.seq++;
+    for(const k of alive(G))if(k!==seat&&!a.passed.includes(k)&&G.players[k].cash<nb+1)a.passed.push(k);auctionCheck(G);return true;}
   case 'pass': {const a=G.auction;if(ph!='auction'||a.passed.includes(seat)||a.high===seat)return false;a.passed.push(seat);G.seq++;auctionCheck(G);return true;}
-  case 'answer': if(!mine||ph!='quiz'||(G.quiz.kind=='city'&&m.choice!=null&&m.s!==G.quiz.step))return false; // s: ketukan dobel tidak menjawab soal berikutnya
+  case 'pick': if(!mine||ph!='pick'||![0,1,2].includes(m.k))return false; G.seq++;pickCard(G,m.k);return true;
+  case 'answer': if(!mine||ph!='quiz'||(m.n!=null&&m.n!==G.quiz.n))return false; // n: ketukan dobel tidak menjawab soal berikutnya
     G.seq++;quizAnswer(G,m.choice);return true;
   case 'end': if(!mine||ph!='end')return false; G.seq++; if(G.again&&!P.jail){G.phase='roll';G.again=false;G.dice=null;}else nextTurn(G);return true;
-  case 'build': if(!manage||ph=='debt'||!okTile||!canBuild(G,seat,i))return false; P.cash-=buildCost(i);G.props[i].h++;log(G,`🏗️ ${P.name} bangun di ${BOARD[i].name}.`);break;
+  case 'build': if(!manage||ph=='debt'||!okTile||!canBuild(G,seat,i))return false; P.cash-=buildCost(i);payFx(G,seat,null,buildCost(i));G.props[i].h++;log(G,`🏗️ ${P.name} bangun di ${BOARD[i].name}.`);break;
   case 'sellB': if(!manage||!okTile||!canSellB(G,seat,i))return false; sellBuilding(G,seat,i);break;
   case 'sellP': if(!manage||!okTile||!canSellP(G,seat,i))return false; sellProp(G,seat,i);log(G,`${P.name} menjual ${BOARD[i].name}.`);break;
-  case 'vehNo': if(!mine||ph!='vehicle')return false; G.seq++;land(G,G.pend);return true;
-  case 'vehUp': {if(!mine||ph!='vehicle')return false;const c=upCost(G,seat);if(c==null||P.cash<c)return false;P.cash-=c;P.veh++;P.spent+=VEH[P.veh].cost;P.disc=false;log(G,`${VEH[P.veh].icon} ${P.name} sekarang pakai ${VEH[P.veh].name}.`);G.seq++;land(G,G.pend);return true;}
+  case 'vehNo': if(!mine||ph!='vehicle')return false; G.seq++;emit(G,{type:'veh',p:seat,level:0});land(G,G.pend);return true;
+  case 'vehUp': {if(!mine||ph!='vehicle')return false;const c=upCost(G,seat);if(c==null||P.cash<c)return false;P.cash-=c;emit(G,{type:'veh',p:seat,level:P.veh+1});payFx(G,seat,null,c);P.veh++;P.spent+=VEH[P.veh].cost;P.disc=false;log(G,`${VEH[P.veh].icon} ${P.name} sekarang pakai ${VEH[P.veh].name}.`);G.seq++;land(G,G.pend);return true;}
   case 'vehDown': if(!manage||!P.veh)return false; sellVehicle(G,seat);break;
   case 'auto': if(!mine||ph!='debt')return false; autoRaise(G,seat);break;
   case 'offer': {if(!mine||(ph!='roll'&&ph!='end')||G.offered||!okTile)return false;const o=owner(G,i),amt=Math.floor(+m.amount);
     if(!P.lap||o==null||o===seat||!canSellP(G,o,i)||!(amt>0)||amt>P.cash)return false;
     G.trade={from:seat,to:o,tile:i,amount:amt,prev:ph};G.phase='trade';G.offered=true;log(G,`🤝 ${P.name} menawar ${BOARD[i].name} ${amt}.`);break;}
   case 'accept': case 'reject': {const t=G.trade;if(ph!='trade'||seat!==t.to)return false;
-    if(m.type=='accept'){G.players[t.from].cash-=t.amount;P.cash+=t.amount;G.props[t.tile]={o:t.from,h:0};log(G,`✅ ${P.name} setuju menjual ${BOARD[t.tile].name}.`);}
+    if(m.type=='accept'){G.players[t.from].cash-=t.amount;P.cash+=t.amount;payFx(G,t.from,seat,t.amount);G.props[t.tile]={o:t.from,h:0};log(G,`✅ ${P.name} setuju menjual ${BOARD[t.tile].name}.`);}
     else log(G,`❌ ${P.name} menolak tawaran.`);
     G.phase=t.prev;G.trade=null;break;}
   default: return false;}
@@ -359,6 +864,7 @@ function timeout(G){
   case 'vehicle': act(G,s,{type:'vehNo'});break;
   case 'buy': act(G,s,{type:'skip'});break;
   case 'quiz': act(G,s,{type:'answer',choice:null});break;
+  case 'pick': act(G,s,{type:'pick',k:rint(3)});break;
   case 'auction': G.seq++;endAuction(G);break;
   case 'trade': act(G,G.trade.to,{type:'reject'});break;
   case 'debt': autoRaise(G,s);G.seq++;if(G.players[s].cash<0){bankrupt(G,s);if(!checkEnd(G))nextTurn(G);}else after(G);break;
@@ -370,14 +876,15 @@ function value(G,p,i){const t=BOARD[i];let v=t.price;
  return v;}
 function botAct(G,s){
  const P=G.players[s],ph=G.phase,a=m=>act(G,s,m);
- if(ph=='auction'){const i=G.auction.tile,max=Math.min(value(G,s,i),P.cash-60);const inc=G.auction.bid+50<=max*0.8?50:10;return G.auction.bid+inc<=max?a({type:'bid',inc}):a({type:'pass'});}
+ if(ph=='auction'){const x=G.auction,m=G._.amax||(G._.amax={});if(m[s]==null)m[s]=Math.min(Math.floor(value(G,s,x.tile)*(.65+RNG()*.35)),P.cash-20);
+   if((x.high==null?x.bid:x.bid+1)>m[s])return a({type:'pass'});return a({type:'bid',inc:x.high==null?0:x.bid+5<=m[s]?5:x.bid+2<=m[s]?2:1});}
  if(ph=='trade'){const t=G.trade,q=BOARD[t.tile];const need=q.price*(q.type=='city'&&groupTiles(q.group).filter(k=>owner(G,k)===t.from).length==groupTiles(q.group).length-1?2.5:1.6);return a({type:t.amount>=need?'accept':'reject'});}
- if(ph=='buy'){if(G.dq&&!G.dq.step){G.dq.step=ASK;for(let k=0;k<ASK;k++)if(RNG()<0.55)G.dq.right++;} // bot menjawab sekaligus supaya cepat
-  return a({type:P.cash-buyPrice(G)>=40?'buy':'skip'});}
+ if(ph=='buy'){if(!G.disc&&BOARD[P.pos].type=='city'&&RNG()<.6)return a({type:'discQuiz'});return a({type:P.cash-buyPrice(G,P.pos)>=40?'buy':'skip'});}
+ if(ph=='pick')return a({type:'pick',k:rint(3)});
  if(ph=='bonus'){const base=G.dice[0]+G.dice[1];const score=n=>{const k=(P.pos+n)%N,t=BOARD[k],o=owner(G,k);let sc=P.pos+n>=N?SALARY:0;
    if(o!=null&&o!==s)sc-=rentOf(G,k);else if(o==null&&t.price&&t.type!='tax'&&P.cash>=t.price)sc+=30;if(t.type=='tax')sc-=t.price;if(t.type=='gojail')sc-=60;return sc;};
    return a({type:'bonus',use:score(base+G.dice[2])>=score(base)});}
- if(ph=='quiz'){return a({type:'answer',s:G.quiz.step,choice:RNG()<0.55?G._.ans:(G._.ans+1+rint(3))%4});}
+ if(ph=='quiz'){return a({type:'answer',choice:RNG()<[0,.75,.55,.4][G.quiz.lvl]?G._.ans:(G._.ans+1+rint(3))%4});}
  if(ph=='debt')return a({type:'auto'});
  if(ph=='vehicle')return a({type:P.cash-upCost(G,s)>=80?'vehUp':'vehNo'});
  if(ph=='roll'&&P.jail){if(P.cards&&a({type:'cardJail'}))return true;if(!P.jailAsked)return a({type:'quizJail'});if(P.cash>300&&a({type:'payJail'}))return true;}
@@ -391,13 +898,13 @@ function botAct(G,s){
 
 let sunRef=null;
 // PAPAN 3D (three.js): atas saat menunggu, samping saat berjalan
-const S=100,R=11*S;
+const S=132,R=11*S;
 const V=k=>{const a=(120+60*k)*Math.PI/180;return[R*Math.cos(a),R*Math.sin(a)];};
 const POS=BOARD.map((t,i)=>{const k=Math.floor(i/11),j=i%11,a=V(k),b=V((k+1)%6);return[a[0]+(b[0]-a[0])*j/11,a[1]+(b[1]-a[1])*j/11];});
 const normal=k=>{const a=(150+60*k)*Math.PI/180;return[Math.cos(a),Math.sin(a)];};
 // arah luar tiap kotak (sudut = gabungan dua sisi)
 const OUT=BOARD.map((t,i)=>{const k=Math.floor(i/11);if(i%11)return normal(k);const a=(120+60*k)*Math.PI/180;return[Math.cos(a),Math.sin(a)];});
-const ll=(lon,lat)=>[(lon-118)*34,-(lat+1.5)*34];
+const ll=(lon,lat)=>[(lon-118)*45,-(lat+1.5)*45];
 const ISLES=[
  [[95,5.8],[97.5,5.3],[100,3],[103.5,0.5],[106,-2.5],[106,-5.8],[104.5,-5.9],[101.5,-3.5],[98.5,0],[96,3.5]],
  [[105.2,-6.8],[106,-5.9],[108.5,-6.3],[111,-6.3],[114.5,-7.6],[114.4,-8.7],[110,-8.2],[106.5,-7.4]],
@@ -406,7 +913,7 @@ const ISLES=[
  [[131,-.5],[134,-.8],[136,-2.2],[138,-1.6],[141,-2.6],[141,-9.1],[139,-7.2],[138,-5.4],[135,-4.4],[132.2,-2.8]],
  [[114.5,-8.2],[115.7,-8.4],[115.2,-8.85]],[[116,-8.3],[119,-8.3],[119,-9],[116,-8.9]],[[119.8,-8.4],[123,-8.2],[122.8,-8.8],[120,-8.9]],[[123.5,-10.3],[127,-8.4],[127,-9],[124,-10.4]],
  [[127.5,2.2],[128.7,1],[128,-.6],[127.6,.8]],[[128,-3],[130.8,-3.2],[130.5,-3.8],[128,-3.5]]];
-let renderer,scene,camera,tileObj=[],dots={},toks=[],ownSig=[],festMesh,festSig='';
+let clouds=[],renderer,scene,camera,tileObj=[],dots={},toks=[],ownSig=[],festMesh,festSig='';
 const mats={},geos={};
 const mat=(c,o={})=>{const k=c+JSON.stringify(o);return mats[k]||(mats[k]=new THREE.MeshLambertMaterial(Object.assign({color:new THREE.Color(c)},o)));};
 const bg=(w,h,d)=>{const k=`b${w},${h},${d}`;return geos[k]||(geos[k]=new THREE.BoxGeometry(w,h,d));};
@@ -424,20 +931,29 @@ function tileTex(i){
   const price=()=>line(o!=null?'sewa '+rentOf(G,i):String(t.price),206,52,o!=null?'#b00020':'#6b5433');
   if(t.type=='city'){x.fillStyle=GROUPS[t.group][0];x.fillRect(0,0,384,54);line(t.fest,29,30,'#fff');line(t.name,126,74);price();}
   else{x.font='82px system-ui';x.fillText(t.icon,192,68);
-   line({chance:'Kesempatan',fund:'Dana Umum',tax:'Pajak '+t.price,quiz:'Kuis Geografi'}[t.type]||t.name,160,56);if(t.price&&t.type!='tax')price();}
+   line({chance:'Kesempatan',fund:'Dana Umum',tax:'Pajak '+t.price,quiz:t.name}[t.type]||t.name,160,56);if(t.price&&t.type!='tax')price();}
   if(o!=null){x.strokeStyle=G.players[o].color;x.lineWidth=22;x.strokeRect(11,11,362,228);}
  });}
+// rumah, pohon, dan warga kecil supaya terasa seperti kota
+function town(g,i){
+ const roofs=['#c0472f','#a9572c','#7d8a96','#b5653a'],walls=['#f4ecd8','#e8d9b5','#d9e4ea'];
+ for(let k=0;k<5;k++){const x=-50+k*25,h=13+((i*7+k*5)%14),z=-114-((i+k)%3)*5;
+  box(g,19,h,17,walls[(i+k)%3],x,7+h/2,z);const r=add(g,cyl(0,15,9,4),mat(roofs[(i*3+k)%4]),x,11.5+h,z);r.rotation.y=Math.PI/4;
+  box(g,4,6,1,'#5b7c99',x-4,7+h*.6,z+9);box(g,4,6,1,'#5b7c99',x+4,7+h*.6,z+9);}
+ for(const [x,z] of [[-57,-20],[57,-28],[56,-86],[-56,-90]]){box(g,3,10,3,'#7a5230',x,12,z);add(g,sph(8),mat((i+x)%2?'#3f8f45':'#57a84e'),x,23,z);}
+ for(const [x,z,c] of [[-42,-12,'#e0453a'],[46,-10,'#2f9bff']]){box(g,5,8,4,c,x,11,z);add(g,sph(2.8),mat('#f1c27d'),x,17.5,z);}
+}
 // isi kotak: landmark kota atau hiasan
 function scenery(g,i){
- const t=BOARD[i],z=new THREE.Group();z.position.set(0,7,-42);g.add(z);const k=kit(z);k.g=z;
- if(t.type=='city'){z.scale.set(1.14,1.45,1.14);if(LANDMARK[t.name])LANDMARK[t.name](k);}
+ const t=BOARD[i],z=new THREE.Group();z.position.set(0,7,-52);g.add(z);const k=kit(z);k.g=z;
+ if(t.type=='city'){z.scale.set(1.45,2.05,1.45);if(LANDMARK[t.name])LANDMARK[t.name](k);town(g,i);}
  else if(t.type=='air'){if(t.icon=='⚓'){k.water();k.boat(-4,3,4,48,'#c0392b');k.B(18,16,10,'#f4f1e8',-14,9,4);for(const [x,c] of [[4,'#2f9bff'],[16,'#f2c230']])k.B(11,9,10,c,x,9,4);k.C(3,3,20,'#e0453a',-14,25,4);}
   else{k.B(84,2,52,'#8d949c');k.B(56,12,20,'#e9ecef',-8,2,-12);k.C(4,5,44,'#c9ced4',30,2,-12);k.B(16,9,14,'#4aa3df',30,46,-12);const b=k.O(6,'#fff',-4,16,14,4.2,1,1);k.B(12,2,46,'#d8dee3',-6,14,14);k.B(4,14,2,'#2f9bff',-25,18,14);}}
  else if(t.type=='util'){if(t.icon=='⚡'){k.B(56,18,26,'#b8c4cc');for(const x of [-16,4]){k.C(7,10,44,'#d8dee3',x,0,-6);k.O(8,'#f4f4f4',x+3,52,-6);}k.B(4,44,4,'#666',30,0,6);k.B(20,2,2,'#666',30,40,6);}
   else{k.C(20,20,24,'#4aa3df',-6,16,0,18);k.P(22,10,'#d8dee3',-6,40,0,18);for(const x of [-18,6])for(const zz of [-10,10])k.B(3,18,3,'#777',x,0,zz);k.C(5,5,12,'#8fa8b8',28,0,8);}}
  else if(t.type=='quiz'){k.B(50,8,30,'#6d3fb0');k.B(54,42,4,'#8e5bd1',0,8,-14);for(let x=-21;x<=21;x+=7)k.O(2.4,'#ffe27a',x,48,-11);k.C(1.2,1.2,18,'#888',0,8,6);k.O(6,'#ff5a5f',0,30,6);}
  else if(i%11){k.B(84,2,52,'#8fbf6a');k.palm(-26,-6,38);k.palm(24,6,30);if(t.type=='tax'){k.B(30,22,22,'#d8d2c4');k.P(24,14,'#a9472c',0,22,0);}else{k.B(20,16,20,t.type=='chance'?'#f28c28':'#2f9bff',0,2,6);k.B(22,4,22,'#ffe27a',0,18,6);k.B(4,22,21,'#ffe27a',0,2,6);}}
- else{const c={start:'#e0453a',jail:'#56606b',showroom:'#4aa3df',free:'#4c9a62',stage:'#8e5bd1',gojail:'#2f4b7c'}[t.type];z.position.z=-30;z.scale.setScalar(1.3);
+ else{const c={start:'#e0453a',jail:'#56606b',showroom:'#4aa3df',free:'#4c9a62',stage:'#8e5bd1',gojail:'#2f4b7c'}[t.type];z.position.z=-40;z.scale.setScalar(1.9);
   if(t.type=='jail'){for(let x=-24;x<=24;x+=8)k.B(2.5,40,2.5,c,x);k.B(56,5,8,c,0,40);k.B(56,34,4,'#8d949c',0,0,-20);}
   else if(t.type=='start'){k.B(7,54,7,c,-34);k.B(7,54,7,c,34);k.B(76,13,8,c,0,54);for(let x=-30;x<=30;x+=12)k.B(6,7,1,'#fff',x,57,4.5);}
   else if(t.type=='free'){k.B(70,2,44,'#666');for(const [x,cc] of [[-18,'#e0453a'],[14,'#f2c230']]){k.B(18,8,30,cc,x,6);k.B(15,7,15,'#bfe6ff',x,14);for(const d of [-8,8])for(const zz of [-9,9])k.C(4,4,4,'#222',x+d,2,zz);}}
@@ -449,27 +965,28 @@ function buildBoard(){
   if(!window.THREE){$('log').textContent='';alertBox('Mesin 3D belum termuat. Cek internet lalu muat ulang.');return;}
   renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  }
- if(scene)scene.traverse(o=>{if(o.material&&o.material.map){o.material.map.dispose();o.material.dispose();o.geometry.dispose();}else if(o.userData.merged)o.geometry.dispose();});
- scene=new THREE.Scene();scene.background=new THREE.Color('#8fd0e8');scene.fog=new THREE.Fog('#8fd0e8',2200,6500);
+ if(scene)scene.traverse(o=>{if(o.material&&!Array.isArray(o.material)&&o.material.map){o.material.map.dispose();o.material.dispose();o.geometry.dispose();}else if(o.userData.merged)o.geometry.dispose();});
+ scene=new THREE.Scene();scene.background=canvasTex(8,256,x=>{const gr=x.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#3f8fd6');gr.addColorStop(.55,'#a9dcf0');gr.addColorStop(1,'#ffe9c4');x.fillStyle=gr;x.fillRect(0,0,8,256);});scene.fog=new THREE.Fog('#8fd0e8',2200,6500);
  camera=camera||new THREE.PerspectiveCamera(50,1,10,14000);
- scene.add(new THREE.HemisphereLight(0xdff2ff,0x5a4a30,.72));const sun=new THREE.DirectionalLight(0xffe6bd,.72);sun.position.set(600,700,350);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0008;Object.assign(sun.shadow.camera,{left:-520,right:520,top:520,bottom:-520,near:100,far:2400});scene.add(sun,sun.target);sunRef=sun;
- add(scene,cyl(4200,4200,2,48),mat('#1d7ea6'),0,-46,0);
+ scene.add(new THREE.HemisphereLight(0xdff2ff,0x5a4a30,.72));const sun=new THREE.DirectionalLight(0xffe6bd,.72);sun.position.set(600,700,350);sun.castShadow=true;sun.shadow.radius=2;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0008;Object.assign(sun.shadow.camera,{left:-650,right:650,top:650,bottom:-650,near:100,far:2600});scene.add(sun,sun.target);sunRef=sun;
+ add(scene,cyl(5600,5600,2,48),mat('#1d7ea6'),0,-46,0);
  const hex=(r,h,c,y)=>{const m=add(scene,new THREE.CylinderGeometry(r,r,h,6),mat(c),0,y,0);m.rotation.y=Math.PI/6;return m;};
  hex(R*1.1,30,'#7a4f2a',-30);hex(R*1.085,8,'#a8743f',-11);hex(R*.9,4,'#2b9cc4',-6);
  // peta Indonesia timbul
  for(const p of ISLES){const sh=new THREE.Shape(p.map(c=>{const [x,z]=ll(...c);return new THREE.Vector2(x,-z);}));
   const m=add(scene,new THREE.ExtrudeGeometry(sh,{depth:18,bevelEnabled:false}),[mat('#6fae5c'),mat('#c9a96a')],0,-4,0);m.rotation.x=-Math.PI/2;}
- const title=flat(scene,1000,322,canvasTex(930,300,x=>{x.textAlign='center';x.lineWidth=14;x.strokeStyle='#5a3a10';x.lineJoin='round';
-  for(const [s,y,f,c] of [['JURAGAN',140,150,'#ffe7a8'],['NUSANTARA',260,100,'#ffffff']]){x.font=`900 ${f}px system-ui,sans-serif`;x.strokeText(s,465,y);x.fillStyle=c;x.fillText(s,465,y);}}),2);title.position.z=-520;
- festMesh=flat(scene,1200,126,canvasTex(950,100,()=>{}),3);festMesh.position.z=440;festSig=null;
+ const title=flat(scene,1300,420,canvasTex(930,300,x=>{x.textAlign='center';x.lineWidth=14;x.strokeStyle='#5a3a10';x.lineJoin='round';
+  for(const [s,y,f,c] of [['JURAGAN',140,150,'#ffe7a8'],['NUSANTARA',260,100,'#ffffff']]){x.font=`900 ${f}px system-ui,sans-serif`;x.strokeText(s,465,y);x.fillStyle=c;x.fillText(s,465,y);}}),2);title.position.z=-680;
+ festMesh=flat(scene,1200,126,canvasTex(950,100,()=>{}),3);festMesh.position.z=580;festSig=null;
  tileObj=[];dots={};ownSig=[];
+ clouds=[];for(let k=0;k<14;k++){const c=new THREE.Group(),a=k*.449,r=2300+(k%4)*260;for(let j=0;j<4;j++){const m=add(c,sph(22+(j%2)*10),mat('#ffffff',{transparent:true,opacity:.75}),j*46-70,(j%2)*12,(j%3)*14);m.scale.y=.55;}c.position.set(Math.cos(a)*r,520+(k%3)*80,Math.sin(a)*r);c.userData={a,r};scene.add(c);clouds.push(c);}
  const fixed=new THREE.Group();scene.add(fixed);
  BOARD.forEach((t,i)=>{const corner=i%11==0,[x,z]=POS[i],n=OUT[i],rot=Math.atan2(n[0],n[1]);
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;fixed.add(g);
-  const w=corner?108:94;box(g,w,14,132,corner?'#d9a93c':'#cdb98c',0,0,-10);
-  box(g,w-6,2,68,'#9cc474',0,6.5,-42);scenery(g,i);
+  const w=corner?142:126;box(g,w,14,206,corner?'#d9a93c':'#cdb98c',0,0,-40);
+  box(g,w-6,2,124,'#9cc474',0,6.5,-68);scenery(g,i);
   const live=new THREE.Group();live.position.copy(g.position);live.rotation.y=rot;scene.add(live);
-  const top=flat(live,88,57,tileTex(i),7.6);top.position.z=27;
+  const top=flat(live,116,76,tileTex(i),7.6);top.position.z=24;
   const own=new THREE.Group();live.add(own);tileObj[i]={top,own};
   if(t.type=='city'){const [a,b]=ll(t.lon,t.lat);dots[i]=add(scene,cyl(8,8,12),new THREE.MeshLambertMaterial({color:'#fff'}),a,16,b);}
  });
@@ -483,9 +1000,9 @@ function paintBoard(){
   const o=owner(G,i),h=houses(G,i),sig=o+':'+h+':'+(o!=null?rentOf(G,i):'');if(ownSig[i]===sig)return;ownSig[i]=sig;
   const {top,own}=tileObj[i];top.material.map.dispose();top.material.map=tileTex(i);
   while(own.children.length)own.remove(own.children[0]);
-  if(o!=null){const c=G.players[o].color;add(own,cyl(1.6,1.6,52,6),mat('#eee'),40,33,-8);box(own,22,14,2,c,28,52,-8);
-   if(h==3){box(own,48,24,16,'#e0453a',-10,19,-9);box(own,52,5,20,'#fff',-10,33,-9);}
-   else for(let k=0;k<h;k++){box(own,17,13,15,'#2e9e5b',-28+k*24,14,-9);add(own,cyl(0,14,12,4),mat('#1d6b3c'),-28+k*24,26.5,-9).rotation.y=Math.PI/4;}}
+  if(o!=null){const c=G.players[o].color;add(own,cyl(2,2,80,6),mat('#eee'),56,47,-14);box(own,32,20,2,c,39,77,-14);
+   if(h==3){box(own,56,30,20,'#e0453a',-16,22,-12);box(own,62,6,24,'#fff',-16,40,-12);}
+   else for(let k=0;k<h;k++){box(own,21,17,18,'#2e9e5b',-38+k*30,16,-12);add(own,cyl(0,17,15,4),mat('#1d6b3c'),-38+k*30,32,-12).rotation.y=Math.PI/4;}}
   if(dots[i]){dots[i].material.color.set(o!=null?G.players[o].color:'#ffffff');dots[i].scale.set(o!=null?1.7:1,o!=null?1+h:1,o!=null?1.7:1);}
  });
  const f=G.fest?`🎉 Festival: sisi ${BOARD[G.fest.side*11].name} sewa dobel`:(G.round%4==3?`📣 Ronde depan festival di sisi ${BOARD[G.festNext*11].name}`:'');
@@ -512,25 +1029,26 @@ function token(i){
  if(t.veh!==P.veh){if(t.body)t.g.remove(t.body);t.body=vehicleMesh(P.veh,P.color);t.g.add(t.body);t.veh=P.veh;}
  return t;}
 // ---------- gerak & kamera ----------
-let seenMv=0,animQ=[],anim=null,showAll=false,zoom=760,pan=[0,0],sideUntil=0,sideTile=0,lastTurn=-1,diceUntil=0;
+let fxQ=[],fxUntil=0,seenFx=0,seenMv=0,animQ=[],anim=null,showAll=false,zoom=920,pan=[0,0],sideUntil=0,sideTile=0,lastTurn=-1,diceUntil=0;
 const look={pos:null,tgt:null,up:null};
-function snapCamera(){look.pos=null;pan=[0,0];zoom=760;showAll=false;lastTurn=-1;sideUntil=0;}
+function snapCamera(){look.pos=null;pan=[0,0];zoom=920;showAll=false;lastTurn=-1;sideUntil=0;}
 function frame(ts){
  requestAnimationFrame(frame);if(typeof G=='undefined'||!G||!renderer||$('game').hidden)return;
- if(!anim&&animQ.length&&Date.now()>=diceUntil){const m=animQ.shift(),path=[m.from];if(m.jump)path.push(m.to);else{let k=m.from,n=0;while(k!=m.to&&n++<BOARD.length){k=(k+m.dir+BOARD.length)%BOARD.length;path.push(k);}}
+ if(!anim&&animQ.length&&Date.now()>=diceUntil&&Date.now()>=fxUntil&&!(fxQ.length&&fxQ[0].mv<animQ[0].n)){const m=animQ.shift(),path=[m.from];if(m.jump)path.push(m.to);else{let k=m.from,n=0;while(k!=m.to&&n++<BOARD.length){k=(k+m.dir+BOARD.length)%BOARD.length;path.push(k);}}
   anim={p:m.p,path,t0:ts,step:m.jump?900:Math.max(150,Math.min(320,3000/path.length))};pan=[0,0];}
  if(anim){const f=Math.max(0,(ts-anim.t0)/anim.step),k=Math.floor(f),tk=token(anim.p);
-  if(k>=anim.path.length-1){const last=anim.path[anim.path.length-1];sideTile=last;sideUntil=Date.now()+900;anim=null;if(!animQ.length){showPop();render();}}
-  else{const a=POS[anim.path[k]],b=POS[anim.path[k+1]],u=f-k,dx=b[0]-a[0],dz=b[1]-a[1];tk.x=a[0]+dx*u;tk.z=a[1]+dz*u;tk.yaw=Math.atan2(dx,dz);
+  if(k>=anim.path.length-1){const last=anim.path[anim.path.length-1];sideTile=last;sideUntil=Date.now()+900;anim=null;if(!animQ.length)render();}
+  else{const a=POS[anim.path[k]],b=POS[anim.path[k+1]],u=f-k,dx=b[0]-a[0],dz=b[1]-a[1];if(anim.k!==k){anim.k=k;sfx(['hop','bike','motor','motor','heli'][G.players[anim.p].veh]);}tk.x=a[0]+dx*u;tk.z=a[1]+dz*u;tk.yaw=Math.atan2(dx,dz);
    tk.hop=anim.path.length==2&&anim.step==900?Math.sin(u*Math.PI)*160:(G.players[anim.p].veh==0?Math.abs(Math.sin(u*Math.PI))*9:0);sideTile=u<.5?anim.path[k]:anim.path[k+1];}}
  G.players.forEach((P,i)=>{const tk=token(i);tk.g.visible=!P.out;
   const moving=(anim&&anim.p==i)||animQ.some(m=>m.p==i);
-  if(!moving){const same=G.players.map((q,j)=>j).filter(j=>!G.players[j].out&&G.players[j].pos==P.pos),n=same.indexOf(i),a=n/Math.max(1,same.length)*6.283,r=same.length>1?27:0;
-   const o=OUT[P.pos];tk.x+=(POS[P.pos][0]+o[0]*32+Math.cos(a)*r-tk.x)*.15;tk.z+=(POS[P.pos][1]+o[1]*32+Math.sin(a)*r-tk.z)*.15;tk.hop=0;
+  if(!moving){const same=G.players.map((q,j)=>j).filter(j=>!G.players[j].out&&G.players[j].pos==P.pos),n=same.indexOf(i),a=n/Math.max(1,same.length)*6.283,r=same.length>1?24:0;
+   const o=OUT[P.pos];tk.x+=(POS[P.pos][0]+o[0]*36+Math.cos(a)*r-tk.x)*.15;tk.z+=(POS[P.pos][1]+o[1]*36+Math.sin(a)*r-tk.z)*.15;tk.hop=0;
    const next=POS[(P.pos+1)%BOARD.length];tk.yaw=Math.atan2(next[0]-POS[P.pos][0],next[1]-POS[P.pos][1]);}
-  const fly=P.veh==4?(moving?60:8):0;tk.alt=(tk.alt||0)+(fly-(tk.alt||0))*.1;
+  const fly=P.veh==4?(moving?110:10):0;tk.alt=(tk.alt||0)+(fly-(tk.alt||0))*.1;
   tk.g.position.set(tk.x,7.5,tk.z);tk.body.position.y=(tk.hop||0)+tk.alt;tk.body.rotation.y=tk.yaw;
-  tk.g.scale.setScalar(showAll?3:1.3);tk.ring.scale.setScalar(i==G.turn?1.15+Math.sin(ts/180)*.12:.8);
+  tk.g.scale.setScalar(showAll?3.6:1);tk.body.scale.setScalar(.8);
+  tk.ring.scale.setScalar(i==G.turn?1.15+Math.sin(ts/180)*.12:.8);
   if(tk.body.userData.rotor)tk.body.userData.rotor.rotation.y=ts/(moving?30:200);});
  // kamera
  const cv=$('board'),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
@@ -538,11 +1056,12 @@ function frame(ts){
  if(G.turn!==lastTurn&&!anim){lastTurn=G.turn;pan=[0,0];}
  const side=!showAll&&(anim||animQ.length||Date.now()<sideUntil);let pos,tgt,up,ease;
  if(side){const who=token(anim?anim.p:G.turn),n=OUT[sideTile],tx=anim?who.x:POS[sideTile][0],tz=anim?who.z:POS[sideTile][1];
-  pos=new THREE.Vector3(tx+n[0]*330,215,tz+n[1]*330);tgt=new THREE.Vector3(tx-n[0]*30,40,tz-n[1]*30);up=new THREE.Vector3(0,1,0);ease=.09;}
- else if(showAll){const d=Math.max(2800,2500/(.93*camera.aspect));pos=new THREE.Vector3(0,d,d*.22);tgt=new THREE.Vector3(0,0,0);up=new THREE.Vector3(0,0,-1);ease=.08;}
+  pos=new THREE.Vector3(tx+n[0]*410,235,tz+n[1]*410);tgt=new THREE.Vector3(tx-n[0]*40,62,tz-n[1]*40);up=new THREE.Vector3(0,1,0);ease=.09;}
+ else if(showAll){const d=Math.max(3700,3300/(.93*camera.aspect));pos=new THREE.Vector3(0,d,d*.22);tgt=new THREE.Vector3(0,0,0);up=new THREE.Vector3(0,0,-1);ease=.08;}
  else{const i=G.players[G.turn].pos,n=OUT[i],tx=POS[i][0]-n[0]*40+pan[0],tz=POS[i][1]-n[1]*40+pan[1];
   pos=new THREE.Vector3(tx+n[0]*zoom*.62,zoom*.82,tz+n[1]*zoom*.62);tgt=new THREE.Vector3(tx,0,tz);up=new THREE.Vector3(-n[0],0,-n[1]);ease=.08;}
- scene.fog.near=showAll?9000:2200;scene.fog.far=showAll?18000:6500;
+ scene.fog.near=showAll?11000:2800;scene.fog.far=showAll?22000:8000;
+ for(const c of clouds){const a=c.userData.a+ts/90000;c.position.x=Math.cos(a)*c.userData.r;c.position.z=Math.sin(a)*c.userData.r;c.visible=!showAll;}
  if(!look.pos){look.pos=pos.clone();look.tgt=tgt.clone();look.up=up.clone();}
  look.pos.lerp(pos,ease);look.tgt.lerp(tgt,ease);look.up.lerp(up,ease).normalize();
  camera.position.copy(look.pos);camera.up.copy(look.up);camera.lookAt(look.tgt);if(sunRef){sunRef.target.position.set(look.tgt.x,0,look.tgt.z);sunRef.position.set(look.tgt.x+600,700,look.tgt.z+350);sunRef.castShadow=!showAll;}renderer.render(scene,camera);
@@ -552,26 +1071,26 @@ const touches=new Map();let pinch=0;
 $('board').addEventListener('pointerdown',e=>{touches.set(e.pointerId,[e.clientX,e.clientY]);try{$('board').setPointerCapture(e.pointerId)}catch(_){}pinch=0;});
 $('board').addEventListener('pointermove',e=>{const p=touches.get(e.pointerId);if(!p||!G||showAll)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];touches.set(e.pointerId,[e.clientX,e.clientY]);
  if(touches.size==1){const n=OUT[G.players[G.turn].pos],k=zoom*.95/$('board').clientHeight,right=[n[1],-n[0]];pan[0]+=-right[0]*dx*k+n[0]*-dy*k;pan[1]+=-right[1]*dx*k+n[1]*-dy*k;}
- else{const [a,b]=[...touches.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom=Math.max(380,Math.min(3000,zoom*pinch/d));pinch=d;}});
+ else{const [a,b]=[...touches.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom=Math.max(380,Math.min(3600,zoom*pinch/d));pinch=d;}});
 for(const ev of ['pointerup','pointercancel'])$('board').addEventListener(ev,e=>{touches.delete(e.pointerId);pinch=0;});
-$('board').addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(380,Math.min(3000,zoom*(e.deltaY>0?1.1:.9)));},{passive:false});
+$('board').addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(380,Math.min(3600,zoom*(e.deltaY>0?1.1:.9)));},{passive:false});
 requestAnimationFrame(frame);
 // ---------- dadu ----------
 const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 const face=(v,veh)=>veh?`<b>${v}</b>`:[0,1,2,3,4,5,6,7,8].map(k=>`<s${PIPS[v].includes(k)?' class="on"':''}></s>`).join('');
 function cube(v,veh,faces){const set=veh?faces:[1,2,3,4,5,6];return `<div class="cube${veh?' vd':''}">${['f','b','r','l','t','u'].map((c,k)=>`<div class="fc ${c}">${face(k==0?v:set[k],veh)}</div>`).join('')}</div>`;}
-let shaking=false,shakeTimer,diceTimer;
+let rattle=0,shaking=false,shakeTimer,diceTimer;
 function diceHTML(a,b,v,faces,x=[]){return `<div class="cubes">${cube(a)}${cube(b)}${x.map(n=>cube(n)).join('')}${v!=null?cube(v,true,faces):''}</div>`;}
 function startShake(){
  if(shaking)return;shaking=true;const P=G.players[view()],fc=P.veh?VEH[P.veh].faces:null,e=$('dicebox');
  e.innerHTML=diceHTML(1,6,fc?fc[5]:null,fc,P.lap?[]:[3,4])+'<button id="bStop">✋ STOP</button>';e.className='on spin';
- $('bStop').onclick=stopShake;shakeTimer=setTimeout(stopShake,6000);}
+ $('bStop').onclick=stopShake;clearInterval(rattle);rattle=setInterval(()=>shaking?sfx('rattle'):clearInterval(rattle),110);shakeTimer=setTimeout(stopShake,6000);}
 function stopShake(){if(!shaking)return;shaking=false;clearTimeout(shakeTimer);$('dicebox').className='';send({type:'roll'});}
 function cancelShake(){if(!shaking)return;shaking=false;clearTimeout(shakeTimer);$('dicebox').className='';}
 function landDice(){
  cancelShake();const [a,b,v,...x]=G.dice,P=G.players[G.turn],fc=P.veh?VEH[P.veh].faces:null,e=$('dicebox');
  e.innerHTML=diceHTML(a,b,v,fc,x)+`<p>${[a,b,...x].join(' + ')}${v!=null?` · kendaraan ${v}`:''}</p>`;e.className='';void e.offsetWidth;e.className='on land';
- diceUntil=Date.now()+1500;clearTimeout(diceTimer);diceTimer=setTimeout(()=>{e.className='';render();},1500);}
+ diceUntil=Date.now()+1500;sfx('thud');clearTimeout(diceTimer);diceTimer=setTimeout(()=>{e.className='';render();},1500);}
 
 // Landmark khas tiap kota, dibuat dari bentuk sederhana. y=0 = permukaan kotak.
 function kit(g){
@@ -636,16 +1155,112 @@ function mergeStatic(root){
   const mesh=new THREE.Mesh(g,m);mesh.userData.merged=true;mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);}
  for(const o of old)o.parent.remove(o);}
 
+// ANIMASI: kartu, pembayaran, garasi kendaraan, tutorial
+const FXMS={card:4200,banner:1900,veh:2400,pay:1300,answer:2900};
+let wasBusy=false,fxTimers=[];
+const later=(f,ms)=>fxTimers.push(setTimeout(f,ms));
+const isBusy=()=>!!anim||animQ.length>0||diceUntil>Date.now()||fxQ.length>0||fxUntil>Date.now();
+function clearFx(){fxTimers.forEach(clearTimeout);fxTimers=[];$('fx').innerHTML='';$('stage').className='';$('stage').dataset.sig='';$('tip').className='';fxUntil=0;}
+function el(html,parent=$('fx')){const d=document.createElement('div');d.innerHTML=html;const e=d.firstElementChild;parent.appendChild(e);return e;}
+function confetti(box){for(let i=0;i<36;i++){const c=el(`<i class="conf" style="left:${Math.random()*100}%;background:${COLORS[i%6]};animation-delay:${Math.random()*.4}s"></i>`,box);later(()=>c.remove(),2400);}}
+function veil(html,ms){const v=el(`<div class="veil">${html}</div>`);v.onclick=()=>v.remove();later(()=>v.remove(),ms);return v;}
+function cardFx(e){
+ const k=e.kind=='chance'?'#f28c28':'#2f7fe0',name=e.kind=='chance'?'Kesempatan':'Dana Umum';
+ const v=veil(`<div class="ray"></div><h2>${name}</h2><p>${esc(G.players[e.p].name)} memilih kartu ${e.k+1}</p><div class="trio" style="--k:${k}">${e.texts.map((t,i)=>`<div class="rv${i==e.k?' sel':''}" style="animation-delay:${i==e.k?.2:1.1}s"><span>${esc(t)}</span></div>`).join('')}</div>`,FXMS.card);
+ sfx('flip');later(()=>{if(v.isConnected)confetti(v);sfx('tada');},600);later(()=>sfx('flip'),1100);navigator.vibrate&&navigator.vibrate([40,40,120]);}
+function answerFx(e){
+ veil(`<div class="ans" style="--c:${e.ok?'#1f9d55':'#d6362b'}"><div class="big">${e.ok?'🥳':e.late?'😴':'🙈'}</div><h2>${e.ok?'BENAR!':e.late?'Waktu habis':'SALAH'}</h2><p>${esc(G.players[e.p].name)} · ${esc(e.q)}</p><p>Jawaban: <b>${esc(e.right)}</b></p><p class="w">${esc(e.exp)}</p><h2>${esc(e.text)}</h2></div>`,FXMS.answer);
+ sfx(e.ok?'tada':'wahwah');}
+function spot(i){ // posisi kartu pemain di layar; null = bank
+ const g=$('game').getBoundingClientRect(),c=i==null?null:$('players').children[i];
+ if(!c)return[g.width/2,g.height*.42];const r=c.getBoundingClientRect();return[Math.max(30,Math.min(g.width-30,r.left-g.left+r.width/2)),r.top-g.top+r.height/2];}
+function payFxPlay(list){sfx(list.some(e=>e.amt>=100)?'kaching':'coins');
+ if(list.some(e=>e.from==null||e.to==null)){const b=el('<div class="bank">🏦</div>');later(()=>b.remove(),1250);}
+ for(const e of list){const a=spot(e.from),b=spot(e.to),n=Math.max(4,Math.min(12,Math.round(e.amt/20)+3));
+  for(let k=0;k<n;k++){const c=el('<span class="coin">🪙</span>'),mx=(a[0]+b[0])/2+(Math.random()*140-70),my=(a[1]+b[1])/2+(Math.random()*100-20);
+   const at=(x,y,s)=>`translate(${x-12}px,${y-12}px) scale(${s})`;c.style.opacity=0;
+   c.animate&&c.animate([{transform:at(a[0],a[1],.6),opacity:1},{transform:at(mx,my,1.5),opacity:1},{transform:at(b[0],b[1],.8),opacity:1}],{duration:750,delay:k*40,easing:'ease-in-out'});later(()=>c.remove(),760+k*40);}
+  for(const [p,i,txt,col] of [[a,e.from,'-'+e.amt,'#ff6b6b'],[b,e.to,'+'+e.amt,'#5dff9a']])if(i!=null){const t=el(`<div class="amt" style="left:${p[0]}px;top:${p[1]+14}px;color:${col}">${txt}</div>`);later(()=>t.remove(),1350);}}}
+// gambar 3D kendaraan untuk garasi
+let thumbR=null;const thumbs={};
+function thumb(level,color){
+ const key=level+color;if(thumbs[key])return thumbs[key];if(!window.THREE)return'';
+ try{if(!thumbR){thumbR=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});thumbR.setSize(300,300,false);}
+  const s=new THREE.Scene();s.add(new THREE.HemisphereLight(0xffffff,0x445566,.95));const l=new THREE.DirectionalLight(0xffffff,.6);l.position.set(60,90,40);s.add(l);
+  const m=vehicleMesh(level,color);m.rotation.y=.9;s.add(m);const b=new THREE.Box3().setFromObject(m),c=b.getCenter(new THREE.Vector3()),r=b.getSize(new THREE.Vector3()).length()/2;
+  const cam=new THREE.PerspectiveCamera(30,1,1,2000),d=r*3.5;cam.position.set(c.x+d*.3,c.y+d*.45,c.z+d*.85);cam.lookAt(c);thumbR.render(s,cam);return thumbs[key]=thumbR.domElement.toDataURL();}catch(e){return'';}}
+const dice=f=>f.map(n=>`<span class="die">${n}</span>`).join('');
+function renderStage(busy){
+ const e=$('stage');if(!G||!['vehicle','pick'].includes(G.phase)||busy){e.className='';e.dataset.sig='';return;}
+ if(G.phase=='pick'){const p=G.turn,P=G.players[p],v=view(),mine=v===p&&actors(G).includes(v)&&mode!='demo',k=G.pick.kind=='chance'?'#f28c28':'#2f7fe0',sig=['pick',p,mine,G.rn,G.pick.kind].join();
+  e.className='on';if(e.dataset.sig==sig)return;e.dataset.sig=sig;sfx('shuffle');
+  e.innerHTML=`<h3 style="margin-top:22%">${G.pick.kind=='chance'?'❓ Kesempatan':'🎁 Dana Umum'}</h3><p>${mine?'Pilih satu kartu. Deg-degan ya!':esc(P.name)+' sedang memilih kartu…'}</p><div class="trio" style="--k:${k}">`+[0,1,2].map(i=>btn(G.pick.kind=='chance'?'❓':'🎁',{type:'pick',k:i},'pc',!mine)).join('')+'</div>';return;}
+ const p=G.turn,P=G.players[p],v=view(),mine=v===p&&actors(G).includes(v)&&mode!='demo',c=upCost(G,p);
+ const sig=[p,P.veh,P.cash,P.disc,mine].join();e.className='on';if(e.dataset.sig==sig)return;e.dataset.sig=sig;
+ e.innerHTML=`<h3>🏁 ${esc(P.name)} lewat START</h3><p>${mine?'Garasi terbuka. Pilih kendaraanmu.':esc(P.name)+' sedang memilih kendaraan…'} · uang ${P.cash}</p><div class="garage">`+
+  VEH.slice(1).map((x,k)=>{const lv=k+1,st=lv<=P.veh?'own':lv==P.veh+1?'next':'lock';return `<div class="vc ${st}"><img alt="${x.name}" src="${thumb(lv,P.color)}"><b>${x.icon} ${x.name}</b>${dice(x.faces)}<div>${st=='own'?'✅ sudah punya':st=='next'?'Harga <b>'+c+'</b>':'🔒 '+x.cost}</div></div>`;}).join('')+'</div>'+
+  (mine?btn(P.cash>=c?`Beli ${VEH[P.veh+1].name} (${c})`:`Uang kurang (butuh ${c})`,{type:'vehUp'},'go big',P.cash<c)+btn('Tidak beli, lanjut',{type:'vehNo'},'big'):'');}
+function playFx(e){
+ if(e.type=='card')cardFx(e);else if(e.type=='answer')answerFx(e);
+ else if(e.type=='banner'){sfx({'🚔':'siren','💥':'sad','🎉':'fanfare','🔨':'gavel'}[e.icon]||'tada');const v=veil(`<div class="banner"><i>${e.icon}</i>${esc(e.title)}<small>${esc(e.sub||'')}</small></div>`,FXMS.banner);if(e.icon!='🚔'&&e.icon!='💥')confetti(v);}
+ else if(e.type=='veh'){const P=G.players[e.p];sfx(e.level?'horn':'sad');const v=veil(e.level?`<div class="banner">${esc(P.name)} memilih<img class="vbig" src="${thumb(e.level,P.color)}" alt="">${VEH[e.level].icon} ${VEH[e.level].name}!</div>`:`<div class="banner"><i>🙅</i>${esc(P.name)}<small>tidak beli kendaraan kali ini</small></div>`,FXMS.veh);if(e.level)confetti(v);}}
+setInterval(()=>{
+ if(!G)return;const now=Date.now();if(fxUntil>now||diceUntil>now||anim)return;
+ const e=fxQ[0];
+ if(e){if(animQ.some(m=>m.n<=e.mv))return;wasBusy=true;
+  if(e.type=='pay'){const list=[];while(fxQ.length&&fxQ[0].type=='pay'&&fxQ[0].mv==e.mv)list.push(fxQ.shift());payFxPlay(list);}else{fxQ.shift();playFx(e);}
+  fxUntil=now+FXMS[e.type];return;}
+ if(animQ.length)return;if(popPending)showPop();if(wasBusy){wasBusy=false;render();}},80);
+// ---------- coba main dipandu ----------
+let seenTips={},tipKey='';
+const TIPS={roll:'Tekan Kocok dadu, lalu STOP. Kamu maju sesuai jumlah dadu.',buy:'Beli langsung, atau jawab 3 soal dulu untuk diskon sampai 25%.',
+ pick:'Tiga kartu tertutup. Pilih satu, untung-untungan.',auction:'Lelang dibuka 60% harga. Naikkan 1, 2, atau 5. Penawar tertinggi menang.',vehicle:'Lewat START dapat 200. Kendaraan memberi 1 dadu tambahan.',quiz:'Makin susah soalnya, makin besar hadiahnya.',
+ end:'Tekan Selesai giliran. Tombol 💼 untuk lihat aset dan bangun rumah, 🗺️ untuk lihat seluruh peta.',bonus:'Angka dadu kendaraan boleh dipakai atau tidak. Lihat dulu tujuannya.',debt:'Uang kurang. Jual aset untuk menutupnya.'};
+function coach(busy){
+ const t=$('tip');if(mode!='try'||!G||busy||G.turn!==0&&G.phase!='auction'){t.className='';return;}
+ const k=G.phase;if(!TIPS[k]){t.className='';return;}
+ if(tipKey!==k){if(seenTips[k]){t.className='';return;}seenTips[k]=1;tipKey=k;}
+ t.textContent='💡 '+TIPS[k];t.className=k=='vehicle'?'':'on';}
+function startTry(){mode='try';me=0;code='';seenTips={};tipKey='';showCode();startGame([{name:myName()},{name:'Budi',bot:true}],10);
+ for(const P of G.players){P.lap=1;P.cash=300;}G.log.push('Latihan: uang 300, langsung boleh beli.');G.seq++;sync();}
+// ---------- tonton cara main ----------
+let demoI=0,demoTimer;
+function jump(seat,tile){const P=G.players[seat],n=Math.min(4,tile);G.turn=seat;G.phase='roll';P.pos=tile-n;G.dice=[2,2,null];G.rn++;walk(G,n);}
+const cityAt=n=>BOARD.findIndex(t=>t.name==n);
+const answerRight=()=>act(G,G.turn,{type:'answer',choice:G._.ans});
+const DEMO=[
+ ['Selamat datang! Kamu juragan yang berkeliling Nusantara. Semua mulai dengan uang 50.',()=>{}],
+ ['Putaran pertama pakai 4 dadu dan belum bisa beli apa-apa.',()=>{G.turn=0;G.phase='roll';G.dice=[1,2,null,3,1];G.rn++;walk(G,7);}],
+ ['Lewat START dapat 200, lalu mampir ke garasi. Kendaraan memberi dadu tambahan.',()=>{G.turn=0;G.phase='roll';G.players[0].pos=N-4;G.dice=[2,3,null];G.rn++;walk(G,5);}],
+ ['Kamu memilih sepeda. Semua pemain melihat pilihanmu.',()=>{if(G.phase!='vehicle'){G.turn=0;G.phase='vehicle';G.pend=0;}act(G,0,{type:'vehUp'});}],
+ ['Berhenti di kota kosong: beli langsung, atau jawab 3 soal tentang daerahnya.',()=>jump(0,cityAt('Medan'))],
+ ['Contoh soal diskon. Makin susah, diskonnya makin besar.',()=>{act(G,0,{type:'discQuiz'});}],
+ ['Jawab benar tiga kali, harga turun 25%.',()=>{while(G.phase=='quiz')answerRight();}],
+ ['Dibeli lebih murah! Kota itu sekarang berbendera warnamu.',()=>{act(G,0,{type:'buy'});}],
+ ['Pemain lain berhenti di kotamu? Dia bayar sewa.',()=>{G.players[1].lap=1;jump(1,cityAt('Medan'));}],
+ ['Kesempatan dan Dana Umum: kamu pilih 1 dari 3 kartu.',()=>{G.players[0].lap=1;jump(0,BOARD.findIndex((t,i)=>t.type=='fund'&&i>6));}],
+ ['Kartu lain ikut dibuka, biar tahu apa yang kamu lewatkan.',()=>{if(G.phase=='pick')act(G,G.turn,{type:'pick',k:1});}],
+ ['Kalau tidak dibeli, kota dilelang mulai 60% harga. Yang menolak beli tidak boleh ikut.',()=>{G.players[1].cash=250;G.players[2].lap=1;G.players[2].cash=250;G.players[0].cash=Math.max(G.players[0].cash,200);jump(0,cityAt('Padang'));if(G.phase=='buy')act(G,0,{type:'skip'});}],
+ ['Penawaran naik 1, 2, atau 5 sampai yang lain mundur.',()=>{act(G,1,{type:'bid',inc:0});act(G,2,{type:'bid',inc:5});act(G,1,{type:'bid',inc:2});act(G,2,{type:'pass'});if(G.phase=='auction')endAuction(G);G.seq++;}],
+ ['Ada juga kuis Tren Indonesia dan Wawasan Kebangsaan.',()=>jump(0,BOARD.findIndex(t=>t.sub=='tren'))],
+ ['Menang kalau lawan bangkrut, atau paling kaya saat waktu habis. Siap? Coba main dipandu!',()=>{G.phase='end';G.quiz=null;}],
+];
+const demoPanel=()=>`<p class="say">${DEMO[demoI][0]}</p>${G.phase=='quiz'?`<p class="q">${esc(G.quiz.q)}</p><p class="w">${G.quiz.opts.map(esc).join(' · ')}</p>`:''}<p class="w">${demoI+1} / ${DEMO.length}</p>`+(demoI<DEMO.length-1?btn('Lanjut ▶',{type:'demoNext'},'go big'):btn('Selesai',{type:'menu'},'go big'));
+function demoNext(){clearTimeout(demoTimer);if(mode!='demo')return;
+ if(isBusy()){demoTimer=setTimeout(demoNext,500);return;}
+ if(demoI>=DEMO.length-1)return;demoI++;popPending=null;$('pop').classList.remove('on');DEMO[demoI][1]();G.seq++;sync();demoTimer=setTimeout(demoNext,8500);}
+function startDemo(){mode='demo';me=0;code='';demoI=0;showCode();startGame([{name:'Kamu'},{name:'Budi',bot:true},{name:'Sari',bot:true}],0);clearTimeout(demoTimer);demoTimer=setTimeout(demoNext,5000);}
+
 // TAMPILAN + ROOM (host jadi server)
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const CID=store.get('jr_cid')||Math.random().toString(36).slice(2,10);store.set('jr_cid',CID);
 let mode=null,G=null,seats=[],me=0,code='',peer=null,conns=new Map(),hostConn=null,deadline=0,sheet=null,offerSel=null;
 const isHost=()=>mode!='client';
-let seenRn=0;
+let seenRn=0,seenBid='';
 const alertBox=t=>{$('actions').innerHTML='<p>'+t+'</p>';};
 let popTimer,popPending=null,seenPop=0;
-function showPop(){const p=popPending;if(!p)return;popPending=null;const e=$('pop');
+function showPop(){const p=popPending;if(!p)return;popPending=null;if(p.title=='Kesempatan'||p.title=='Dana Umum')return;const e=$('pop');
  e.innerHTML=`<div class="card" style="--c:${p.color||'#b7791f'}"><div class="ic">${p.icon||''}</div><div><b>${esc(p.title)}</b><small>${esc(G.players[p.p].name)}</small><p>${esc(p.text)}</p></div></div>`;
  e.classList.add('on');clearTimeout(popTimer);popTimer=setTimeout(()=>e.classList.remove('on'),5000);}
 // ---------- panel ----------
@@ -655,7 +1270,7 @@ function view(){ // kursi yang dikendalikan HP ini
 const btn=(label,m,cls='',dis=false)=>`<button class="${cls}" ${dis?'disabled':''} data-m='${JSON.stringify(m)}'>${label}</button>`;
 function render(){
  if(!G)return;paintBoard();
- const v=view(),P=v>=0?G.players[v]:null,T=G.players[G.turn],busy=!!anim||animQ.length>0||diceUntil>Date.now();
+ const v=view(),P=v>=0?G.players[v]:null,T=G.players[G.turn],busy=isBusy();
  $('players').innerHTML=G.players.map((p,i)=>`<div class="pl${i==G.turn?' cur':''}${p.out?' out':''}" style="--c:${p.color}"><b>${VEH[p.veh].icon} ${esc(p.name)}${p.jail?' 🚔':''}</b><span>💵 ${p.cash}</span><small>total ${worth(G,i)}</small></div>`).join('');
  const cur=document.querySelector('.pl.cur');if(cur)$('players').scrollLeft=cur.offsetLeft-60;
  const d=G.dice;$('dice').innerHTML=d?`<i>${d[0]}</i><i>${d[1]}</i>${d.slice(3).map(n=>`<i>${n}</i>`).join('')}${d[2]!=null?`<i class="vd">+${d[2]}</i>`:''}`:'';
@@ -663,21 +1278,23 @@ function render(){
  let h='',title='';const mine=P&&!P.out&&actors(G).includes(v)&&!busy;
  if(G.phase=='over'){title=`🏆 ${esc(G.players[G.winner].name)} menang!`;h=G.players.map((p,i)=>i).sort((a,b)=>worth(G,b)-worth(G,a)).map((i,k)=>`<p>${k+1}. ${esc(G.players[i].name)}: ${worth(G,i)}</p>`).join('')+btn('Kembali ke menu',{type:'menu'},'go');}
  else if(G.phase=='auction'){const a=G.auction,t=BOARD[a.tile];title=`🔨 Lelang ${t.name} (harga ${t.price})`;
-  h=`<p>${a.high!=null?`Tawaran tertinggi ${a.bid} oleh ${esc(G.players[a.high].name)}`:'Belum ada tawaran'}</p>`+(mine?btn('+10',{type:'bid',inc:10},'go',P.cash<a.bid+10)+btn('+50',{type:'bid',inc:50},'go',P.cash<a.bid+50)+btn('Mundur',{type:'pass'}):'<p class="w">Menunggu penawar lain…</p>');}
- else if(G.phase=='quiz'){const q=G.quiz;title=(q.kind=='city'?`🎓 Kuis ${BOARD[G.dq.tile].name} (${q.step+1}/${ASK}) · diskon ${G.dq.right*DISC}%`:q.kind=='jail'?'🎓 Kuis penjara':q.kind=='stage'?'🎤 Panggung Kuis (dobel)':'🎯 Kuis Geografi');
-  h=busy?'<p class="w">Siap-siap…</p>':`<p class="q">${esc(q.q)}</p><div class="opts">${q.opts.map((o,i)=>btn(esc(o),{type:'answer',choice:i,s:q.step},'',!mine)).join('')}</div>`+(mine?'':`<p class="w">${esc(T.name)} sedang menjawab</p>`);}
+  h=`<p class="bidnow">${a.bid}</p><p>${a.high!=null?`Tertinggi: <b>${esc(G.players[a.high].name)}</b>`:'Harga buka 60%. Belum ada tawaran.'}</p>`+(mine?(a.high==null?btn('Tawar '+a.bid,{type:'bid',inc:0},'go',P.cash<a.bid):[1,2,5].map(n=>btn('+'+n,{type:'bid',inc:n},'go',P.cash<a.bid+n)).join(''))+btn('Mundur',{type:'pass'}):'<p class="w">Menunggu penawar lain…</p>');}
+ else if(G.phase=='quiz'){const q=G.quiz,LV=['','mudah','sedang','susah'];
+  title={jail:'🎓 Kuis penjara',stage:'🎤 Panggung Kuis (dobel)',tren:'🔥 Tren Indonesia',bangsa:'🦅 Wawasan Kebangsaan',disc:`🏷️ Kuis diskon ${G.disc?G.disc.step+1:1}/3 · ${BOARD[T.pos].name}`}[q.kind];
+  const info=q.kind=='disc'?`${LV[q.lvl]} · benar +${q.pct}% · terkumpul ${G.disc.pct}%`:q.kind=='jail'?'benar langsung bebas':`${LV[q.lvl]} · benar +${q.reward} · salah -${q.penalty}`;
+  h=busy?'<p class="w">Siap-siap…</p>':`<p class="w">${info}</p><p class="q">${esc(q.q)}</p><div class="opts">${q.opts.map((o,i)=>btn(esc(o),{type:'answer',choice:i,n:q.n},'',!mine)).join('')}</div>`+(mine?'':`<p class="w">${esc(T.name)} sedang menjawab</p>`);}
+ else if(G.phase=='pick'){title='🃏 Pilih kartu';h='<p class="w">Pilih 1 dari 3 kartu.</p>';}
  else if(G.phase=='trade'){const t=G.trade;title='🤝 Tawaran beli';h=`<p>${esc(G.players[t.from].name)} mau beli <b>${BOARD[t.tile].name}</b> dari ${esc(G.players[t.to].name)} seharga ${t.amount}.</p>`+(mine?btn('Jual',{type:'accept'},'go')+btn('Tolak',{type:'reject'}):'<p class="w">Menunggu jawaban…</p>');}
  else{title=v===G.turn&&!(mode=='local'&&T.bot)?`Giliran ${mode=='local'?esc(T.name):'kamu'}`:`Giliran ${esc(T.name)}`;
   if(!mine)h=`<p class="w">${busy?'Bergerak…':'Sambil menunggu, pantau papan.'}</p>`;
   else if(G.phase=='roll'){h=btn('🎲 Kocok dadu',{type:'shake'},'go big');if(P.jail)h+=btn('Bayar 50',{type:'payJail'},'',P.cash<50)+(P.cards?btn('Pakai kartu',{type:'cardJail'}):'')+(P.jailAsked?'':btn('Kuis sulit',{type:'quizJail'}));}
   else if(G.phase=='bonus'){const a=d[0]+d[1];h=`<p>${VEH[P.veh].icon} Dadu kendaraan: ${d[2]}. Mau dipakai?</p>`+[[false,a],[true,a+d[2]]].filter((x,i)=>i==0||d[2]>0).map(([u,n])=>{const k=(P.pos+n)%BOARD.length,t=BOARD[k],o=owner(G,k);return btn(`Maju ${n}<small>${t.name}${o!=null&&o!=v?' · sewa '+rentOf(G,k):o==null&&t.price&&t.type!='tax'?' · harga '+t.price:''}</small>`,{type:'bonus',use:u},'go');}).join('');}
-  else if(G.phase=='vehicle'){const n=VEH[P.veh+1],c=upCost(G,v);h=`<p>Kamu lewat START. Mau ${P.veh?'upgrade ke':'beli'} ${n.icon} ${n.name}?</p><p class="w">Dadu bonus: ${n.faces.join(' ')}</p>`+btn(`Beli (${c})`,{type:'vehUp'},'go big')+btn('Nanti saja',{type:'vehNo'});}
-  else if(G.phase=='buy'){const t=BOARD[P.pos];const c=buyPrice(G),q=G.dq;
-   h=(q&&q.step?`<p>Benar ${q.right} dari ${ASK}. ${q.right?`Diskon ${q.right*DISC}%, harga ${t.price} jadi <b>${c}</b>.`:'Belum dapat diskon.'}</p>`:'')+(q&&!q.step?`<p>${P.cash<c?`Uangmu belum cukup. `:''}Jawab ${ASK} soal tentang ${t.name}, tiap benar diskon ${DISC}%.</p>`:'')
-   +btn(`Beli ${t.name} (${c})`,{type:'buy'},'go big',P.cash<c)+(q&&!q.step?btn(`🎓 Kuis daerah (diskon s.d. ${DISC*ASK}%)`,{type:'quizCity'},'go'):'')+btn('Tidak, lelang',{type:'skip'});}
+  else if(G.phase=='vehicle')h='<p class="w">Pilih di garasi.</p>';
+  else if(G.phase=='buy'){const t=BOARD[P.pos],c=buyPrice(G,P.pos),d=G.disc;h=(d?`<p>🏷️ Diskon <b>${d.pct}%</b> dari ${t.price}</p>`:'')+btn(`Beli ${t.name} (${c})`,{type:'buy'},'go big',P.cash<c)+(t.type=='city'&&!d?btn('🎓 Kuis dulu, diskon s/d 25%',{type:'discQuiz'},'go big'):'')+btn('Tidak, lelang',{type:'skip'});}
   else if(G.phase=='debt'){h=`<p>Uangmu kurang ${-P.cash}. Jual aset dulu.</p>`+btn('Jual otomatis',{type:'auto'},'go');}
   else if(G.phase=='end')h=btn(G.again&&!P.jail?'🎲 Kembar! Lempar lagi':'Selesai giliran ➜',{type:'end'},'go big');}
- $('title').innerHTML=title;$('actions').innerHTML=h;
+ if(mode=='demo'){title='🎬 Cara main';h=demoPanel();}
+ $('title').innerHTML=title;$('actions').innerHTML=h;renderStage(busy);coach(busy);
  $('bAsset').style.display=P&&!P.out&&G.phase!='over'?'':'none';
  renderSheet();
 }
@@ -702,52 +1319,56 @@ function renderSheet(){
 }
 // ---------- kirim aksi ----------
 function send(m){
+ if(m.type=='demoNext'){demoNext();return;}
+ if(mode=='demo'&&m.type!='menu'&&m.type!='close')return;
  if(m.type=='shake'){startShake();return;}
  if(m.type=='menu'){quit();return;} if(m.type=='close'){sheet=null;renderSheet();return;}
  if(m.type=='offer')sheet=null;
  if(mode=='client'){hostConn&&hostConn.open&&hostConn.send({t:'act',m,seq:G.seq});return;}
  if(act(G,view(),m))sync();}
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(b&&!b.disabled)send(JSON.parse(b.dataset.m));});
-function floatEmoji(s,name){const e=document.createElement('div');e.className='float';e.textContent=s+' '+name;e.style.left=10+Math.random()*60+'%';$('game').appendChild(e);setTimeout(()=>e.remove(),2200);}
+function floatEmoji(s,name){sfx(EMOSFX[s]);const e=document.createElement('div');e.className='float';e.textContent=s+' '+name;e.style.left=10+Math.random()*60+'%';$('game').appendChild(e);setTimeout(()=>e.remove(),2200);}
 // ---------- terima state ----------
 function apply(state,left){
  const fresh=!G||G.gid!==state.gid;G=state;
- if(fresh){buildBoard();show('game');seenMv=G.mvn;seenPop=G.pop.n;seenRn=G.rn;animQ=[];anim=null;diceUntil=0;cancelShake();snapCamera();sheet=null;$('pop').classList.remove('on');}
+ if(fresh){buildBoard();show('game');seenMv=G.mvn;seenPop=G.pop.n;seenRn=G.rn;seenFx=G.fxn||0;fxQ=[];fxUntil=0;clearFx();animQ=[];anim=null;diceUntil=0;cancelShake();snapCamera();sheet=null;$('pop').classList.remove('on');}
  for(const m of G.mv)if(m.n>seenMv){animQ.push(m);token(m.p);seenMv=m.n;}
+ for(const e of G.fx||[])if(e.n>seenFx){fxQ.push(e);seenFx=e.n;}
  if(shaking&&(G.phase!='roll'||view()!==G.turn))cancelShake();
  if(G.rn>seenRn){seenRn=G.rn;landDice();}
- if(G.pop.n>seenPop){seenPop=G.pop.n;popPending=G.pop;if(!animQ.length&&!anim)showPop();}
+ const bid=G.auction?G.auction.bid+':'+G.auction.high:'';if(bid&&bid!==seenBid&&G.auction.high!=null)sfx('blip',G.auction.bid);seenBid=bid;
+ if(G.pop.n>seenPop){seenPop=G.pop.n;popPending=G.pop;}
  deadline=left?Date.now()+left:0;render();}
 // ---------- host ----------
-let lastSeq=-1,botAt=0,lastTick=Date.now(),hostDeadline=0,seenHostMv=0,hostRn=0;
+let lastSeq=-1,botAt=0,lastTick=Date.now(),hostDeadline=0,seenHostMv=0,hostRn=0,hostFx=0;
 function pub(){const o={...G};delete o._;return o;}
 function sync(){
  if(G.seq!==lastSeq){lastSeq=G.seq;
   let wait=0;for(const m of G.mv)if(m.n>seenHostMv){wait+=m.jump?900:Math.max(600,Math.min(3200,((m.dir<0?m.from-m.to:m.to-m.from)+66)%66*320));seenHostMv=m.n;}
-  if(wait>3600)wait=3600;if(G.rn>hostRn){hostRn=G.rn;wait+=1500;}const now=Date.now();
-  const limit=G.phase=='quiz'||G.phase=='auction'?10000:(mode=='host'?30000:0);
-  hostDeadline=limit?now+wait+limit:0;botAt=now+wait+(G.phase=='quiz'?2500:G.phase=='auction'?900:1100);
-  if(mode!='client')store.set('jr_save_'+mode,{G,seats:seats.map(s=>({name:s.name,bot:s.bot,cid:s.cid})),code});}
+  if(wait>3600)wait=3600;let paid=false;for(const e of G.fx||[])if(e.n>hostFx){hostFx=e.n;if(e.type=='pay'){if(!paid)wait+=1300;paid=true;}else wait+=FXMS[e.type];}if(G.rn>hostRn){hostRn=G.rn;wait+=1500;}const now=Date.now();
+  const limit=G.phase=='quiz'?(G.quiz.kind=='jail'?30000:15000):G.phase=='auction'?10000:(mode=='host'?(G.phase=='vehicle'?45000:G.phase=='pick'?20000:30000):0);
+  hostDeadline=limit?now+wait+limit:0;botAt=now+wait+(G.phase=='quiz'?2500:G.phase=='auction'?900:G.phase=='vehicle'||G.phase=='pick'?2600:1100);
+  if(mode!='client'&&mode!='demo'&&mode!='try')store.set('jr2_save_'+mode,{G,seats:seats.map(s=>({name:s.name,bot:s.bot,cid:s.cid})),code});}
  const left=hostDeadline?Math.max(0,hostDeadline-Date.now()):0;
  for(const [c,s] of conns)if(c.open)c.send({t:'s',G:pub(),me:s,left});
  apply(G,left);}
 setInterval(()=>{
  const now=Date.now(),dt=now-lastTick;lastTick=now;
- $('timer').textContent=deadline&&G&&G.phase!='over'?'⏱ '+Math.max(0,Math.ceil((deadline-now)/1000)):'';
- if(!isHost()||!G||!mode||G.phase=='over')return;
+ const left=deadline&&G&&G.phase!='over'?Math.max(0,Math.ceil((deadline-now)/1000)):null,txt=left==null?'':'⏱ '+left;if($('timer').textContent!==txt){$('timer').textContent=txt;if(left&&left<=3&&!isBusy())sfx('tick');}
+ if(!isHost()||!G||!mode||mode=='demo'||G.phase=='over')return;
  G.elapsed+=Math.min(dt,1000);
  const a=actors(G),auto=i=>G.players[i].bot||(mode=='host'&&i>0&&seats[i]&&!seats[i].conn&&now-(seats[i].off||0)>15000);
  const b=a.find(auto);
  if(b!=null&&now>=botAt){if(!botAct(G,b))timeout(G);botAt=now+900;sync();}
  else if(hostDeadline&&now>hostDeadline){timeout(G);sync();}
 },200);
-function startGame(list,minutes){seats=list;const g=newGame(list,{minutes});g.gid=Date.now();lastSeq=-1;seenHostMv=0;hostRn=0;G=g;forceFresh();sync();}
+function startGame(list,minutes){seats=list;const g=newGame(list,{minutes});g.gid=Date.now();lastSeq=-1;seenHostMv=0;hostRn=0;hostFx=0;G=g;forceFresh();sync();}
 function forceFresh(){const g=G;G=null;apply(g,0);}
 // ---------- jaringan ----------
 // Peer comes from /games/mqnet.js: messages relay through public MQTT brokers, so any network works.
 // Brokers do not report a phone that vanished, so both sides send a heartbeat and close whoever stays quiet;
 // the close handlers below then reconnect the guest or let a bot take over.
-const PREFIX='jrgn-nus1-',QUIET=30000;
+const PREFIX='jrgn-nus2-',QUIET=30000;
 setInterval(()=>{const now=Date.now(),beat=c=>{if(!c.open)return;c.send({t:'hb'});if(now-c.seen>QUIET)c.close();};
  if(mode=='host')[...conns.keys()].forEach(beat);else if(mode=='client'&&hostConn)beat(hostConn);},2000);
 function needPeer(){if(window.Peer)return true;msg('Modul online belum termuat. Cek internet lalu muat ulang.');return false;}
@@ -759,7 +1380,7 @@ function hostRoom(saved){
  peer=new Peer(PREFIX+code);
  const t=setTimeout(()=>{if(!peer.open){quit();msg('Server room tidak bisa dihubungi. Cek internet lalu coba lagi.');}},9000);
  peer.on('open',()=>{clearTimeout(t);msg('');keepAwake();
-  if(saved){seats=saved.seats.map(s=>({...s,conn:null,off:Date.now()+45000}));lastSeq=-1;const g=saved.G;seenHostMv=g.mvn;G=g;forceFresh();sync();showCode();}
+  if(saved){seats=saved.seats.map(s=>({...s,conn:null,off:Date.now()+45000}));lastSeq=-1;const g=saved.G;seenHostMv=g.mvn;hostFx=g.fxn||0;hostRn=g.rn;G=g;forceFresh();sync();showCode();}
   else{seats=[{name:myName(),cid:CID,bot:false}];lobby();}});
  peer.on('error',e=>msg('Gangguan koneksi: '+e.type));
  peer.on('disconnected',()=>{setTimeout(()=>peer&&!peer.destroyed&&peer.reconnect(),2000);});
@@ -801,12 +1422,12 @@ function lobby(){const names=seats.map(s=>s.name+(s.bot?' 🤖':''));for(const [
 function showLobby(names,host){show('lobby');$('lcode').textContent=code;
  $('list').innerHTML=names.map((n,i)=>`<li style="--c:${COLORS[i]}">${esc(n)}${i==0?' (host)':''}</li>`).join('');
  $('hostctl').hidden=!host;$('wait').hidden=host;$('bStart').disabled=names.length<2;$('bBot').disabled=names.length>=6;}
-function quit(){mode=null;G=null;code='';for(const [c] of conns)c.close();conns.clear();if(peer){peer.destroy();peer=null;}hostConn=null;lock&&lock.release&&lock.release().catch(()=>{});$('room').textContent='';$('sheet').classList.remove('on');sheet=null;show('home');menu();}
-function menu(){const s=store.get('jr_save_solo'),l=store.get('jr_save_local'),h=store.get('jr_save_host');let x='';
+function quit(){clearFx();fxQ=[];mode=null;G=null;code='';for(const [c] of conns)c.close();conns.clear();if(peer){peer.destroy();peer=null;}hostConn=null;lock&&lock.release&&lock.release().catch(()=>{});$('room').textContent='';$('sheet').classList.remove('on');sheet=null;show('home');menu();}
+function menu(){const s=store.get('jr2_save_solo'),l=store.get('jr2_save_local'),h=store.get('jr2_save_host');let x='';
  for(const [k,d,lab] of [['solo',s,'Lanjutkan solo'],['local',l,'Lanjutkan satu HP'],['host',h,'Lanjutkan room '+(h&&h.code)]])if(d&&d.G&&d.G.phase!='over')x+=`<button data-resume="${k}">${lab}</button>`;
  $('resume').innerHTML=x;}
-$('resume').onclick=e=>{const k=e.target.dataset.resume;if(!k)return;const d=store.get('jr_save_'+k);if(k=='host')return hostRoom(d);
- mode=k;me=0;seats=d.seats;code='';lastSeq=-1;seenHostMv=d.G.mvn;G=d.G;forceFresh();sync();};
+$('resume').onclick=e=>{const k=e.target.dataset.resume;if(!k)return;const d=store.get('jr2_save_'+k);if(k=='host')return hostRoom(d);
+ mode=k;me=0;seats=d.seats;code='';lastSeq=-1;seenHostMv=d.G.mvn;hostFx=d.G.fxn||0;hostRn=d.G.rn;G=d.G;forceFresh();sync();};
 const solo=n=>{mode='solo';me=0;code='';showCode();startGame([{name:myName()},...['Budi','Sari','Togar','Ayu','Made'].slice(0,n).map(name=>({name,bot:true}))],+$('mins0').value);};
 $('bSolo').onclick=()=>solo(3);$('bSolo5').onclick=()=>solo(5);
 $('bLocal').onclick=()=>{const n=+$('localN').value;mode='local';code='';showCode();startGame(Array.from({length:n},(_,i)=>({name:i==0?myName():'Pemain '+(i+1)})),+$('mins0').value);};
@@ -815,12 +1436,14 @@ $('bBot').onclick=()=>{const names=['Budi','Sari','Togar','Ayu','Made'];seats.pu
 $('bStart').onclick=()=>{showCode();startGame(seats,+$('mins').value);};
 $('bLeave').onclick=quit;
 $('bExit').onclick=()=>{const b=$('bExit');if(b.dataset.sure){b.dataset.sure='';b.textContent='☰';quit();}else{b.dataset.sure=1;b.textContent='Keluar?';setTimeout(()=>{b.dataset.sure='';b.textContent='☰';},2500);}};
-$('bMap').onclick=()=>{showAll=!showAll;pan=[0,0];zoom=760;$('bMap').textContent=showAll?'🔍':'🗺️';};
+$('bMap').onclick=()=>{showAll=!showAll;pan=[0,0];zoom=920;$('bMap').textContent=showAll?'🔍':'🗺️';};
+$('bMute').textContent=muted?'🔇':'🔊';$('bMute').onclick=()=>{muted=!muted;try{localStorage.setItem('jr_mute',muted?'1':'0');}catch(e){}$('bMute').textContent=muted?'🔇':'🔊';sfx('boing');};
 $('bAsset').onclick=()=>{sheet=sheet?null:'asset';renderSheet();};
 $('emo').innerHTML=EMOJI.map(e=>`<button data-e="${e}">${e}</button>`).join('');
 $('emo').onclick=e=>{const x=e.target.dataset.e;if(!x)return;if(mode=='client')hostConn&&hostConn.open&&hostConn.send({t:'emoji',e:x});else emojiAll(x,seats[0].name);};
 $('pop').onclick=()=>$('pop').classList.remove('on');
 $('name').value=store.get('jr_name')||'';
+$('bDemo').onclick=startDemo;$('bTry').onclick=startTry;
 const q=new URLSearchParams(location.search).get('room');if(q)$('code').value=q.slice(0,4);
 menu();
 

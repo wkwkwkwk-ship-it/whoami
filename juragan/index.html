@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <title>Juragan Nusantara</title>
-<meta name="claude:search" content="Game papan hexagon untuk HP tentang jual beli kota di Indonesia. Ada kendaraan dengan dadu bonus, kuis geografi Indonesia, lelang, dan mode lawan bot. Mirip game properti klasik.">
+<meta name="claude:search" content="Game papan hexagon untuk HP tentang jual beli kota di Indonesia. Ada kendaraan dengan dadu bonus, kuis seru tentang Indonesia, lelang, dan mode lawan bot. Mirip game properti klasik.">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{font-family:system-ui,sans-serif;background:#0b2436;color:#fff;height:100vh;height:100dvh;overflow:hidden;user-select:none}
@@ -56,11 +56,49 @@ h1{font-size:34px;color:#ffe7a8;text-shadow:0 4px 0 #7a4a14;line-height:1.05;mar
 #emo{display:flex;justify-content:center;background:#f7f0df}#emo button{padding:4px 8px;box-shadow:none;background:none;font-size:20px}
 .float{position:absolute;bottom:200px;font-size:24px;font-weight:800;text-shadow:0 2px 4px #000;color:#fff;animation:up 2.2s forwards;pointer-events:none;z-index:5}
 @keyframes up{to{transform:translateY(-220px);opacity:0}}
+.bidnow{font-size:34px;font-weight:900;animation:bump .3s}@keyframes bump{40%{transform:scale(1.3)}}
+#fx{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+.veil{position:absolute;inset:0;background:radial-gradient(circle,#0006,#000c);display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;animation:fade .25s}
+@keyframes fade{from{opacity:0}}
+.deck{position:relative;width:220px;height:300px;perspective:900px}
+.back{position:absolute;inset:0;border-radius:18px;border:6px solid #fff;background:repeating-linear-gradient(45deg,var(--k) 0 14px,#0003 14px 28px),var(--k);display:flex;align-items:center;justify-content:center;font-size:90px;box-shadow:0 12px 30px #0008;animation:shuf .42s ease-in-out infinite alternate}
+.back:nth-child(2){animation-delay:-.14s;animation-direction:alternate-reverse}.back:nth-child(3){animation-delay:-.28s}
+@keyframes shuf{from{transform:translateX(-70px) rotate(-14deg)}to{transform:translateX(70px) rotate(14deg)}}
+.roll{margin-top:18px;font-weight:800;font-size:13px;opacity:.7;height:36px;max-width:280px;text-align:center}
+.reveal{position:absolute;inset:0;border-radius:18px;background:#fffaf0;color:#2b2118;border-top:16px solid var(--k);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;text-align:center;font-size:19px;font-weight:800;box-shadow:0 0 60px var(--k);animation:flip .6s cubic-bezier(.2,1.5,.4,1)}
+.reveal .ic{font-size:64px}@keyframes flip{from{transform:rotateY(90deg) scale(.6)}}
+.ray{position:absolute;width:640px;height:640px;border-radius:50%;background:repeating-conic-gradient(#fff2 0 10deg,transparent 10deg 24deg);animation:turn 6s linear infinite}@keyframes turn{to{transform:rotate(360deg)}}
+.conf{position:absolute;top:-20px;width:9px;height:14px;animation:drop 1.8s ease-in forwards}@keyframes drop{to{transform:translateY(105vh) rotate(720deg)}}
+.coin{position:absolute;left:0;top:0;font-size:24px;will-change:transform}
+.amt{position:absolute;transform:translate(-50%,0);font-size:28px;font-weight:900;text-shadow:0 2px 0 #000,0 0 10px #000;animation:amt 1.3s forwards;white-space:nowrap}
+@keyframes amt{0%{opacity:0;scale:.4}20%{opacity:1;scale:1.25}80%{opacity:1;scale:1}100%{opacity:0;translate:0 -24px}}
+.bank{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font-size:52px;animation:bump .4s 3}
+.banner{font-size:34px;font-weight:900;text-align:center;animation:slam .5s cubic-bezier(.2,1.6,.4,1)}.banner i{display:block;font-size:90px;font-style:normal}.banner small{display:block;font-size:16px}
+@keyframes slam{from{transform:scale(3);opacity:0}}
+#stage{position:absolute;left:0;right:0;top:0;bottom:0;z-index:5;display:none;background:linear-gradient(#10243a,#1d4a6b);overflow:auto;padding:14px 10px calc(14px + env(safe-area-inset-bottom));text-align:center}
+#stage.on{display:block;animation:fade .3s}#stage h3{font-size:20px;color:#ffc53d}
+.garage{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.vc{background:#ffffff14;border-radius:14px;padding:6px;border:3px solid transparent;font-size:12px}.vc img{width:100%;max-width:150px;aspect-ratio:1;display:block;margin:auto}.vc b{display:block;font-size:15px}
+.vc.lock{opacity:.35}.vc.own{opacity:.7}.vc.next{border-color:#ffc53d;background:#ffc53d2a;animation:glow 1s ease-in-out infinite alternate}.vc.next img{animation:hover 1.2s ease-in-out infinite alternate}
+@keyframes glow{to{box-shadow:0 0 24px #ffc53d}}@keyframes hover{to{transform:translateY(-8px) scale(1.06)}}
+.die{display:inline-block;width:20px;height:20px;line-height:20px;border-radius:4px;background:#2f9bff;margin:1px;font-weight:800}
+.vbig{width:240px;animation:slam .6s}
+#tip{position:absolute;left:10px;right:56px;bottom:calc(48% + 6px);z-index:4;background:#ffe7a8;color:#2b2118;border-radius:14px;padding:10px 12px;font-size:13px;font-weight:700;box-shadow:0 6px 18px #0006;display:none}
+#tip.on{display:block;animation:slam .35s}
+.say{font-size:15px;font-weight:700;line-height:1.35}
+.trio{display:flex;gap:8px;justify-content:center;margin-top:18px;width:100%;padding:0 8px}
+.pc{flex:1;max-width:120px;height:180px;border-radius:14px;border:4px solid #fff;background:repeating-linear-gradient(45deg,var(--k) 0 12px,#0003 12px 24px),var(--k);font-size:52px;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 24px #0008;margin:0;padding:0;animation:wig .9s ease-in-out infinite alternate}
+.pc:nth-child(2){animation-delay:-.3s}.pc:nth-child(3){animation-delay:-.6s}@keyframes wig{from{transform:rotate(-5deg) translateY(4px)}to{transform:rotate(5deg) translateY(-8px)}}
+button.pc:disabled{opacity:.85}button.pc{color:#fff;box-shadow:0 10px 24px #0008}
+.rv{flex:1;max-width:120px;min-height:180px;border-radius:14px;background:#fffaf0;color:#2b2118;border-top:10px solid var(--k);padding:8px;font-size:13px;font-weight:700;display:flex;align-items:center;text-align:center;animation:flip .5s both;opacity:.55}
+.rv.sel{opacity:1;transform:scale(1.1);box-shadow:0 0 36px var(--k);font-size:14px}
+.ans{background:#fffaf0;color:#2b2118;border-radius:18px;padding:16px;margin:16px;text-align:center;border-top:12px solid var(--c);animation:slam .4s}.ans .big{font-size:56px}.ans h2{color:var(--c)}.ans p{margin:6px 0}
 </style></head><body>
 <div id="home">
  <h1>JURAGAN<br>NUSANTARA</h1>
  <input id="name" maxlength="12" placeholder="Nama kamu" aria-label="Nama">
  <select id="mins0" aria-label="Durasi"><option value="45">Durasi 45 menit</option><option value="30">30 menit</option><option value="60">60 menit</option><option value="0">Sampai tinggal satu</option></select>
+ <div class="box"><button id="bDemo">🎬 Tonton cara main (1 menit)</button><button id="bTry">🎮 Coba main dipandu</button></div>
  <div class="box"><button id="bSolo" class="go">🤖 Solo lawan 3 bot</button><button id="bSolo5" class="go">🤖 Solo lawan 5 bot (6 pemain)</button><div id="resume"></div></div>
  <div class="box"><button id="bHost" class="go">🏠 Buat room online</button><input id="code" maxlength="4" placeholder="Kode room" aria-label="Kode room" autocapitalize="characters"><button id="bJoin">Gabung room</button></div>
  <div class="box"><select id="localN" aria-label="Jumlah pemain"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><button id="bLocal">📱 Main bergantian satu HP</button></div>
@@ -75,14 +113,13 @@ h1{font-size:34px;color:#ffe7a8;text-shadow:0 4px 0 #7a4a14;line-height:1.05;mar
 <div id="game" hidden>
  <div id="players"></div>
  <div id="mid"><canvas id="board"></canvas><div id="dicebox"></div><div id="timer"></div><div id="room"></div>
-  <div class="tools"><button id="bMap" aria-label="Peta">🗺️</button><button id="bAsset" aria-label="Aset">💼</button><button id="bExit" aria-label="Menu">☰</button></div></div>
- <div id="pop"></div>
+  <div class="tools"><button id="bMap" aria-label="Peta">🗺️</button><button id="bAsset" aria-label="Aset">💼</button><button id="bMute" aria-label="Suara">🔊</button><button id="bExit" aria-label="Menu">☰</button></div></div>
+ <div id="pop"></div><div id="fx"></div><div id="stage"></div><div id="tip"></div>
  <div id="emo" hidden></div>
  <div id="panel"><div id="title"></div><div id="dice"></div><div id="actions"></div><div id="log"></div></div>
  <div id="sheet"></div>
 </div>
 <script src="/games/mqnet.js"></script>
 <script src="/juragan/three.min.js"></script>
-<script src="/juragan/soal.js"></script>
-<script src="/juragan/game.js"></script>
+<script src="/juragan/game.js?v=2"></script>
 </body></html>
