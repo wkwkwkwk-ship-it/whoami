@@ -648,11 +648,11 @@ let RNG=Math.random;
 const rint=n=>Math.floor(RNG()*n);
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rint(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;};
 function newGame(seats,opts={}){
- const G={players:seats.map((s,i)=>({name:s.name,bot:!!s.bot,color:COLORS[i],cash:START_CASH,pos:0,veh:0,jail:0,jailAsked:false,cards:0,out:false,spent:0,disc:false,lap:0})),
+ const G={map:MAP.id,players:seats.map((s,i)=>({name:s.name,bot:!!s.bot,color:COLORS[i],cash:START_CASH,pos:0,veh:0,jail:0,jailAsked:false,cards:0,out:false,spent:0,disc:false,lap:0})),
   props:{},turn:0,phase:'roll',seq:0,dice:null,rn:0,bonus:0,doubles:0,again:false,round:1,fest:null,festNext:rint(6),
   auction:null,quiz:null,quizRes:null,debt:null,trade:null,offered:false,log:[],mv:[],mvn:0,pop:{n:0},winner:null,
   limit:opts.minutes==null?45:opts.minutes, elapsed:0, fx:[], fxn:0};
- G._={used:{},city:{},hand:null,ans:null,exp:''};G.disc=null;G.pick=null;
+ G._={used:{},city:{},hand:null,ans:null,exp:''};G.built=false;G.disc=null;G.pick=null;
  log(G,`Permainan dimulai. Giliran ${G.players[0].name}.`);return G;}
 function log(G,t){G.log.push(t);if(G.log.length>30)G.log.shift();}
 function emit(G,e){e.n=G.fxn=(G.fxn||0)+1;e.mv=G.mvn;(G.fx||(G.fx=[])).push(e);if(G.fx.length>14)G.fx.shift();}
@@ -681,10 +681,14 @@ const alive=G=>G.players.map((p,i)=>i).filter(i=>!G.players[i].out);
 function charge(G,p,amt,to){const P=G.players[p];if(!P.lap)amt=Math.max(0,Math.min(amt,P.cash)); // putaran pertama tidak bisa berutang
  P.cash-=amt;if(to!=null)G.players[to].cash+=amt;payFx(G,p,to==null?null:to,amt);
  if(P.cash<0){P.owes=to==null?null:to;}}
-function canBuild(G,p,i){const t=BOARD[i];if(t.type!='city'||owner(G,i)!==p||!fullGroup(G,p,t.group))return false;
- const h=houses(G,i);return h<3&&G.players[p].cash>=buildCost(i)&&groupTiles(t.group).every(k=>houses(G,k)>=h);}
-function canSellB(G,p,i){const t=BOARD[i];const h=houses(G,i);return t.type=='city'&&owner(G,i)===p&&h>0&&groupTiles(t.group).every(k=>houses(G,k)<=h);}
-function canSellP(G,p,i){const t=BOARD[i];return owner(G,i)===p&&(t.type!='city'||groupTiles(t.group).every(k=>houses(G,k)==0));}
+const onTile=(G,p,i)=>G.phase=='end'&&G.turn===p&&G.players[p].pos===i&&!G.built;
+function mayBuild(G,p,i){const t=BOARD[i];if(t.type!='city'||owner(G,i)!==p)return false;const h=houses(G,i);
+ return h<3&&(onTile(G,p,i)||(fullGroup(G,p,t.group)&&groupTiles(t.group).every(k=>houses(G,k)>=h)));}
+function canBuild(G,p,i){return mayBuild(G,p,i)&&G.players[p].cash>=buildCost(i);}
+const mates=(G,p,i)=>groupTiles(BOARD[i].group).filter(k=>owner(G,k)===p);
+function canSellB(G,p,i){const t=BOARD[i];const h=houses(G,i);return t.type=='city'&&owner(G,i)===p&&h>0&&(!fullGroup(G,p,t.group)||groupTiles(t.group).every(k=>houses(G,k)<=h));}
+function canSellP(G,p,i){const t=BOARD[i];return owner(G,i)===p&&(t.type!='city'||mates(G,p,i).every(k=>houses(G,k)==0));}
+function rentAt(G,i,h){const t=BOARD[i],base=Math.round(t.price/10);let r=h?base*MULT[h]:base*(fullGroup(G,owner(G,i),t.group)?2:1);if(G.fest&&G.fest.side===t.side)r*=2;return r;}
 function sellBuilding(G,p,i){G.props[i].h--;G.players[p].cash+=buildCost(i)/2;}
 function sellProp(G,p,i){delete G.props[i];G.players[p].cash+=BOARD[i].price/2;}
 function sellVehicle(G,p){const P=G.players[p];if(!P.veh)return;const c=VEH[P.veh].cost;P.veh--;P.spent-=c;P.cash+=c/2;}
@@ -722,7 +726,7 @@ function nextTurn(G){
   if(G.fest){G.fest=null;}
   if(G.round%4==0){G.fest={side:G.festNext};emit(G,{type:'banner',icon:'🎉',title:'Festival Daerah!',sub:'Sisi '+BOARD[G.festNext*11].name+': sewa dobel'});G.festNext=rint(6);log(G,`🎉 Festival Daerah di sisi ${BOARD[G.fest.side*11].name}. Sewa dobel.`);}
   else if(G.round%4==3)log(G,`📣 Ronde depan Festival di sisi ${BOARD[G.festNext*11].name}.`);}
- G.turn=n;G.players[n].jailAsked=false;G.disc=null;G.phase='roll';G.doubles=0;G.again=false;G.dice=null;G.bonus=0;G.offered=false;G.quizRes=null;}
+ G.built=false;G.turn=n;G.players[n].jailAsked=false;G.disc=null;G.phase='roll';G.doubles=0;G.again=false;G.dice=null;G.bonus=0;G.offered=false;G.quizRes=null;}
 function toJail(G){const P=G.players[G.turn],from=P.pos;P.pos=11;P.jail=1;P.jailAsked=false;G.again=false;G.doubles=0;
  moveEv(G,from,11,null,true);emit(G,{type:'banner',icon:'🚔',title:'Masuk Penjara!',sub:P.name});log(G,`🚔 ${P.name} masuk penjara.`);pop(G,'Masuk penjara','Keluar dengan bayar 50, kartu, dadu kembar, atau kuis.','🚔');}
 function moveEv(G,from,to,dir,jump){G.mv.push({n:++G.mvn,p:G.turn,from,to,dir,jump:!!jump});if(G.mv.length>4)G.mv.shift();}
@@ -734,7 +738,7 @@ function passStart(G,P){P.lap++;gain(G,G.players.indexOf(P),SALARY);log(G,`${P.n
 function arrive(G,passed,mult){const c=upCost(G,G.turn);if(passed&&c!=null){G.pend=mult||0;G.phase='vehicle';return;}land(G,mult);}
 const RANGE=[null,[20,40],[40,70],[70,120]],PCT=[0,6,9,10];
 const lvlOf=(b,n)=>b.map(x=>{const p=x.slice();p.lvl=n;return p;});
-const GEO=()=>[...lvlOf(parseQ(QUIZ_EASY),1),...lvlOf(parseQ(QUIZ_HARD),3)];
+const GEO=()=>[...lvlOf(MAP.easy,1),...lvlOf(MAP.hard,3)];
 function draw(G,key,len){let st=G._.used[key];if(!st||!st.length)st=G._.used[key]=shuffle([...Array(len).keys()]);return st.pop();}
 function ask(G,kind,row,lvl){const opts=shuffle(row.slice(1,5));G._.ans=opts.indexOf(row[1]);G._.exp=row[5]||'';
  let reward=0,penalty=0;
@@ -742,23 +746,23 @@ function ask(G,kind,row,lvl){const opts=shuffle(row.slice(1,5));G._.ans=opts.ind
  G.quiz={q:row[0],opts,kind,lvl,reward,penalty,pct:kind=='disc'?PCT[lvl]:0,n:(G.quiz&&G.quiz.n||0)+1};G.quizRes=null;G.phase='quiz';}
 function startQuiz(G,kind){
  if(kind=='jail'){if(RNG()<.5){const r=mathQ(RNG);return ask(G,kind,[r[0],r[1],r[2],r[3],r[4],r[5]],2);}const r=Q_IPA[draw(G,'ipa',Q_IPA.length)];return ask(G,kind,r,r.lvl);}
- if(kind=='disc'){const list=CITYQ[BOARD[G.disc.tile].name],lv=G.disc.step+1,pool=lv==1?[0,1]:lv==2?[2,3]:[4],used=G._.city;
+ if(kind=='disc'){const list=MAP.cityq[BOARD[G.disc.tile].name],lv=G.disc.step+1,pool=lv==1?[0,1]:lv==2?[2,3]:[4],used=G._.city;
   let free=pool.filter(k=>!used[G.disc.tile+':'+k]);if(!free.length){pool.forEach(k=>delete used[G.disc.tile+':'+k]);free=pool;}
   const k=free[rint(free.length)];used[G.disc.tile+':'+k]=1;return ask(G,kind,list[k],lv);}
- const b=kind=='tren'?Q_TREN:kind=='bangsa'?Q_BANGSA:GEO(),r=b[draw(G,kind,b.length)];ask(G,kind,r,r.lvl);}
+ const b=kind=='stage'?GEO():MAP[kind],r=b[draw(G,kind,b.length)];ask(G,kind,r,r.lvl);}
 const buyPrice=(G,i)=>{const t=BOARD[i];return G.disc&&G.disc.tile===i?Math.round(t.price*(100-G.disc.pct)/100):t.price;};
 function desc(G,i){const t=BOARD[i],o=owner(G,i);
- if(t.type=='city'){const b=Math.round(t.price/10);return `${t.fest}. Harga ${t.price}, sewa ${b} (grup lengkap ${b*2}), rumah ${b*3}/${b*7}, hotel ${b*12}.`+(o!=null?` Milik ${G.players[o].name}, sewa sekarang ${rentOf(G,i)}.`:' Belum ada pemilik. Jawab 3 soal untuk diskon sampai 25%.');}
- if(t.type=='air')return `${t.icon=='⚓'?'Pelabuhan':'Bandara'} di ${t.loc}. Harga 150. Sewa 25, 50, 100, 200 sesuai jumlah yang dimiliki.`+(o!=null?` Milik ${G.players[o].name}.`:'');
+ if(t.type=='city'){const b=Math.round(t.price/10);return `${t.fest}. Harga ${t.price}, sewa ${b} (grup lengkap ${b*2}), rumah ${b*3}/${b*7}, hotel ${b*12}. Bangun ${buildCost(i)} per tingkat.`+(o!=null?` Milik ${G.players[o].name}, sewa sekarang ${rentOf(G,i)}.`:' Belum ada pemilik. Jawab 3 soal untuk diskon sampai 25%.');}
+ if(t.type=='air')return `${t.desc||((t.icon=='⚓'?'Pelabuhan':'Bandara')+' di '+t.loc)}. Harga 150. Sewa 25, 50, 100, 200 sesuai jumlah yang dimiliki.`+(o!=null?` Milik ${G.players[o].name}.`:'');
  if(t.type=='util')return `Harga 100. Sewa 4× dadu, atau 10× kalau punya dua.`+(o!=null?` Milik ${G.players[o].name}.`:'');
- return {start:`Lewat atau berhenti di sini dapat ${SALARY} dan bisa beli kendaraan.`,jail:'Hanya lewat. Santai saja.',showroom:'Dapat voucher diskon 50% untuk beli kendaraan saat lewat START.',free:'Istirahat. Tidak terjadi apa-apa.',stage:'Kuis geografi dengan hadiah dobel.',gojail:'Langsung ke penjara.',chance:'Pilih 1 dari 6 kartu Kesempatan.',fund:'Pilih 1 dari 6 kartu Dana Umum.',tax:`Bayar ${t.price} ke bank.`,quiz:'Jawab soal. Makin susah, hadiahnya makin besar.'}[t.type];}
+ return {start:`Lewat atau berhenti di sini dapat ${SALARY} dan bisa beli kendaraan.`,jail:'Hanya lewat. Santai saja.',showroom:'Dapat voucher diskon 50% untuk beli kendaraan saat lewat START.',free:'Istirahat. Tidak terjadi apa-apa.',stage:MAP.stageDesc,gojail:'Langsung ke penjara.',chance:'Pilih 1 dari 6 kartu Kesempatan.',fund:'Pilih 1 dari 6 kartu Dana Umum.',tax:`Bayar ${t.price} ke bank.`,quiz:'Jawab soal. Makin susah, hadiahnya makin besar.'}[t.type];}
 function land(G,mult){
  const p=G.turn,P=G.players[p],i=P.pos,t=BOARD[i];
  pop(G,t.name,desc(G,i),t.icon||'🏙️',t.type=='city'?GROUPS[t.group][0]:null);
  if(['city','air','util'].includes(t.type)){
   const o=owner(G,i);
   if(o==null){if(!P.lap){G.pop.text='Putaran pertama belum bisa beli. Lewati START dulu. '+(t.fest||'');return after(G);}G.disc=null;if(P.cash>=(t.type=='city'?Math.ceil(t.price*.75):t.price)){G.phase='buy';return;}startAuction(G,i);return;}
-  if(o!==p){let r=rentOf(G,i,G.dice?G.dice[0]+G.dice[1]:7);if(mult)r*=mult;charge(G,p,r,o);log(G,`${P.name} bayar sewa ${r} ke ${G.players[o].name} (${t.name}).`);G.pop.text=`Bayar sewa ${r} ke ${G.players[o].name}. ${t.fest||''}`;}
+  if(o!==p){let r=rentOf(G,i,G.dice?G.dice[0]+G.dice[1]:7);if(mult)r*=mult;emit(G,{type:'rent',p,to:o,amt:P.lap?r:Math.max(0,Math.min(r,P.cash)),tile:i,h:houses(G,i),full:t.type=='city'&&fullGroup(G,o,t.group),fest:!!(G.fest&&G.fest.side===t.side)});charge(G,p,r,o);log(G,`${P.name} bayar sewa ${r} ke ${G.players[o].name} (${t.name}).`);G.pop.text=`Bayar sewa ${r} ke ${G.players[o].name}. ${t.fest||''}`;}
   return after(G);}
  if(t.type=='tax'){charge(G,p,t.price);log(G,`${P.name} bayar pajak ${t.price}.`);return after(G);}
  if(t.type=='gojail'){toJail(G);return after(G);}
@@ -768,7 +772,7 @@ function land(G,mult){
  if(t.type=='chance'||t.type=='fund')return drawCard(G,t.type);
  after(G);}
 function drawCard(G,kind){
- const deck=kind=='chance'?CHANCE:FUND;
+ const deck=kind=='chance'?MAP.chance:MAP.fund;
  const ids=new Set();while(ids.size<HAND)ids.add(draw(G,kind,deck.length));G._.hand=[...ids].map(i=>deck[i]);G.pick={kind,n:HAND};G.phase='pick';}
 function pickCard(G,k){
  const kind=G.pick.kind,hand=G._.hand,[text,fx,v]=hand[k],p=G.turn,P=G.players[p],title=kind=='chance'?'Kesempatan':'Dana Umum',icon=kind=='chance'?'❓':'🎁';
@@ -839,8 +843,8 @@ function act(G,seat,m){
   case 'pick': if(!mine||ph!='pick'||!Number.isInteger(m.k)||!G._.hand[m.k])return false; G.seq++;pickCard(G,m.k);return true;
   case 'answer': if(!mine||ph!='quiz'||(m.n!=null&&m.n!==G.quiz.n))return false; // n: ketukan dobel tidak menjawab soal berikutnya
     G.seq++;quizAnswer(G,m.choice);return true;
-  case 'end': if(!mine||ph!='end')return false; G.seq++; if(G.again&&!P.jail){G.phase='roll';G.again=false;G.dice=null;}else nextTurn(G);return true;
-  case 'build': if(!manage||ph=='debt'||!okTile||!canBuild(G,seat,i))return false; P.cash-=buildCost(i);payFx(G,seat,null,buildCost(i));G.props[i].h++;log(G,`🏗️ ${P.name} bangun di ${BOARD[i].name}.`);break;
+  case 'end': if(!mine||ph!='end')return false; G.seq++; if(G.again&&!P.jail){G.built=false;G.phase='roll';G.again=false;G.dice=null;}else nextTurn(G);return true;
+  case 'build': if(!manage||ph=='debt'||!okTile||!canBuild(G,seat,i))return false; P.cash-=buildCost(i);payFx(G,seat,null,buildCost(i));if(P.pos===i&&G.phase=='end')G.built=true;G.props[i].h++;{const h=G.props[i].h,what=h==3?'Hotel':'Rumah ke-'+h;log(G,`🏗️ ${P.name} bangun ${what} di ${BOARD[i].name}. Sewa jadi ${rentOf(G,i)}.`);emit(G,{type:'banner',icon:h==3?'🏨':'🏠',title:what+' dibangun!',sub:BOARD[i].name+' · sewa jadi '+rentOf(G,i)});}break;
   case 'sellB': if(!manage||!okTile||!canSellB(G,seat,i))return false; sellBuilding(G,seat,i);break;
   case 'sellP': if(!manage||!okTile||!canSellP(G,seat,i))return false; sellProp(G,seat,i);log(G,`${P.name} menjual ${BOARD[i].name}.`);break;
   case 'vehNo': if(!mine||ph!='vehicle')return false; G.seq++;emit(G,{type:'veh',p:seat,level:0});land(G,G.pend);return true;
@@ -872,6 +876,9 @@ function timeout(G){
   case 'trade': act(G,G.trade.to,{type:'reject'});break;
   case 'debt': autoRaise(G,s);G.seq++;if(G.players[s].cash<0){bankrupt(G,s);if(!checkEnd(G))nextTurn(G);}else after(G);break;
   case 'end': act(G,s,{type:'end'});break;}}
+// jeda sebelum giliran ditutup otomatis: lebih lama kalau masih ada yang bisa dibangun
+const canBuildAny=(G,p)=>Object.keys(G.props).some(k=>canBuild(G,p,+k));
+const endMs=G=>canBuildAny(G,G.turn)?8000:1500;
 function actors(G){if(G.phase=='over')return[];if(G.phase=='auction')return alive(G).filter(i=>!G.auction.passed.includes(i)&&i!==G.auction.high);if(G.phase=='trade')return[G.trade.to];return[G.turn];}
 // BOT
 function value(G,p,i){const t=BOARD[i];let v=t.price;
@@ -931,7 +938,7 @@ function tileTex(i){
  return canvasTex(384,250,x=>{
   x.fillStyle=corner?'#ffd76a':'#fbf3df';x.fillRect(0,0,384,250);x.textAlign='center';x.textBaseline='middle';
   const line=(s,y,size,color='#2b2118')=>{x.fillStyle=color;x.font=`800 ${size}px system-ui,sans-serif`;while(x.measureText(s).width>360&&size>18){size-=2;x.font=`800 ${size}px system-ui,sans-serif`;}x.fillText(s,192,y);};
-  const price=()=>line(o!=null?'sewa '+rentOf(G,i):String(t.price),206,52,o!=null?'#b00020':'#6b5433');
+  const price=()=>line(o!=null?(houses(G,i)==3?'🏨 ':houses(G,i)?'🏠'.repeat(houses(G,i))+' ':'')+'sewa '+rentOf(G,i):String(t.price),206,52,o!=null?'#b00020':'#6b5433');
   if(t.type=='city'){x.fillStyle=GROUPS[t.group][0];x.fillRect(0,0,384,54);line(t.fest,29,30,'#fff');line(t.name,126,74);price();}
   else{x.font='82px system-ui';x.fillText(t.icon,192,68);
    line({chance:'Kesempatan',fund:'Dana Umum',tax:'Pajak '+t.price,quiz:t.name}[t.type]||t.name,160,56);if(t.price&&t.type!='tax')price();}
@@ -949,8 +956,8 @@ function town(g,i){
 // isi kotak: landmark kota atau hiasan
 function scenery(g,i){
  const t=BOARD[i],z=new THREE.Group();z.position.set(0,7,-52);g.add(z);const k=kit(z);k.g=z;
- if(t.type=='city'){z.scale.set(1.45,2.05,1.45);if(LANDMARK[t.name])LANDMARK[t.name](k);town(g,i);}
- else if(t.type=='air'){if(t.icon=='⚓'){k.water();k.boat(-4,3,4,48,'#c0392b');k.B(18,16,10,'#f4f1e8',-14,9,4);for(const [x,c] of [[4,'#2f9bff'],[16,'#f2c230']])k.B(11,9,10,c,x,9,4);k.C(3,3,20,'#e0453a',-14,25,4);}
+ if(t.type=='city'){z.scale.set(1.45,2.05,1.45);if(MAP.landmark[t.name])MAP.landmark[t.name](k);town(g,i);}
+ else if(t.type=='air'){if(t.icon=='🚆')LM('station','#c96f4a')(k);else if(t.icon=='🚌'){k.B(84,2,52,'#8d949c');k.B(60,4,20,'#4aa3df',0,32,-12);for(const x of [-26,26])k.B(3,30,3,'#666',x,2,-12);for(const [x,c] of [[-20,'#e0453a'],[20,'#22c55e']]){k.B(32,16,16,c,x,6,8);k.B(28,5,1,'#bfe6ff',x,14,16.5);for(const d of [-10,10])k.C(4,4,18,'#222',x+d,3,8).rotation.x=Math.PI/2;}}else if(t.icon=='⚓'){k.water();k.boat(-4,3,4,48,'#c0392b');k.B(18,16,10,'#f4f1e8',-14,9,4);for(const [x,c] of [[4,'#2f9bff'],[16,'#f2c230']])k.B(11,9,10,c,x,9,4);k.C(3,3,20,'#e0453a',-14,25,4);}
   else{k.B(84,2,52,'#8d949c');k.B(56,12,20,'#e9ecef',-8,2,-12);k.C(4,5,44,'#c9ced4',30,2,-12);k.B(16,9,14,'#4aa3df',30,46,-12);const b=k.O(6,'#fff',-4,16,14,4.2,1,1);k.B(12,2,46,'#d8dee3',-6,14,14);k.B(4,14,2,'#2f9bff',-25,18,14);}}
  else if(t.type=='util'){if(t.icon=='⚡'){k.B(56,18,26,'#b8c4cc');for(const x of [-16,4]){k.C(7,10,44,'#d8dee3',x,0,-6);k.O(8,'#f4f4f4',x+3,52,-6);}k.B(4,44,4,'#666',30,0,6);k.B(20,2,2,'#666',30,40,6);}
   else{k.C(20,20,24,'#4aa3df',-6,16,0,18);k.P(22,10,'#d8dee3',-6,40,0,18);for(const x of [-18,6])for(const zz of [-10,10])k.B(3,18,3,'#777',x,0,zz);k.C(5,5,12,'#8fa8b8',28,0,8);}}
@@ -976,10 +983,10 @@ function buildBoard(){
  const hex=(r,h,c,y)=>{const m=add(scene,new THREE.CylinderGeometry(r,r,h,6),mat(c),0,y,0);m.rotation.y=Math.PI/6;return m;};
  hex(R*1.1,30,'#7a4f2a',-30);hex(R*1.085,8,'#a8743f',-11);hex(R*.9,4,'#2b9cc4',-6);
  // peta Indonesia timbul
- for(const p of ISLES){const sh=new THREE.Shape(p.map(c=>{const [x,z]=ll(...c);return new THREE.Vector2(x,-z);}));
-  const m=add(scene,new THREE.ExtrudeGeometry(sh,{depth:18,bevelEnabled:false}),[mat('#6fae5c'),mat('#c9a96a')],0,-4,0);m.rotation.x=-Math.PI/2;}
+ for(const {p,c:land} of MAP.isles){const sh=new THREE.Shape(p.map(c=>{const [x,z]=MAP.ll(...c);return new THREE.Vector2(x,-z);}));
+  const m=add(scene,new THREE.ExtrudeGeometry(sh,{depth:18,bevelEnabled:false}),[mat(land||'#6fae5c'),mat('#c9a96a')],0,-4,0);m.rotation.x=-Math.PI/2;}
  const title=flat(scene,1300,420,canvasTex(930,300,x=>{x.textAlign='center';x.lineWidth=14;x.strokeStyle='#5a3a10';x.lineJoin='round';
-  for(const [s,y,f,c] of [['JURAGAN',140,150,'#ffe7a8'],['NUSANTARA',260,100,'#ffffff']]){x.font=`900 ${f}px system-ui,sans-serif`;x.strokeText(s,465,y);x.fillStyle=c;x.fillText(s,465,y);}}),2);title.position.z=-680;
+  for(const [s,y,f,c] of [[MAP.title[0],140,150,'#ffe7a8'],[MAP.title[1],260,100,'#ffffff']]){x.font=`900 ${f}px system-ui,sans-serif`;x.strokeText(s,465,y);x.fillStyle=c;x.fillText(s,465,y);}}),2);title.position.z=-680;
  festMesh=flat(scene,1200,126,canvasTex(950,100,()=>{}),3);festMesh.position.z=580;festSig=null;
  tileObj=[];dots={};ownSig=[];
  clouds=[];for(let k=0;k<14;k++){const c=new THREE.Group(),a=k*.449,r=2300+(k%4)*260;for(let j=0;j<4;j++){const m=add(c,sph(22+(j%2)*10),mat('#ffffff',{transparent:true,opacity:.75}),j*46-70,(j%2)*12,(j%3)*14);m.scale.y=.55;}c.position.set(Math.cos(a)*r,520+(k%3)*80,Math.sin(a)*r);c.userData={a,r};scene.add(c);clouds.push(c);}
@@ -991,7 +998,7 @@ function buildBoard(){
   const live=new THREE.Group();live.position.copy(g.position);live.rotation.y=rot;scene.add(live);
   const top=flat(live,116,76,tileTex(i),7.6);top.position.z=24;
   const own=new THREE.Group();live.add(own);tileObj[i]={top,own};
-  if(t.type=='city'){const [a,b]=ll(t.lon,t.lat);dots[i]=add(scene,cyl(8,8,12),new THREE.MeshLambertMaterial({color:'#fff'}),a,16,b);}
+  if(t.type=='city'){const [a,b]=MAP.ll(t.lon,t.lat);dots[i]=add(scene,cyl(8,8,12),new THREE.MeshLambertMaterial({color:'#fff'}),a,16,b);}
  });
  mergeStatic(fixed);
  toks=[];
@@ -1004,8 +1011,9 @@ function paintBoard(){
   const {top,own}=tileObj[i];top.material.map.dispose();top.material.map=tileTex(i);
   while(own.children.length)own.remove(own.children[0]);
   if(o!=null){const c=G.players[o].color;add(own,cyl(2,2,80,6),mat('#eee'),56,47,-14);box(own,32,20,2,c,39,77,-14);
-   if(h==3){box(own,56,30,20,'#e0453a',-16,22,-12);box(own,62,6,24,'#fff',-16,40,-12);}
-   else for(let k=0;k<h;k++){box(own,21,17,18,'#2e9e5b',-38+k*30,16,-12);add(own,cyl(0,17,15,4),mat('#1d6b3c'),-38+k*30,32,-12).rotation.y=Math.PI/4;}}
+   const roof=(x,y,w,c)=>{add(own,cyl(0,w,14,4),mat(c),x,y,-2).rotation.y=Math.PI/4;};
+   if(h==3){box(own,78,40,18,'#e0453a',-6,28,-2);box(own,84,6,22,'#fff',-6,51,-2);box(own,34,10,18,'#e0453a',-6,59,-2);for(let x=-36;x<=24;x+=15)for(const y of [20,36])box(own,7,9,1,'#ffe27a',x,y,7.5);}
+   else for(let k=0;k<h;k++){const x=-34+k*36;box(own,28,22,18,'#22c55e',x,19,-2);roof(x,37,23,'#14532d');box(own,8,11,1,'#ffe27a',x,14,7.5);}}
   if(dots[i]){dots[i].material.color.set(o!=null?G.players[o].color:'#ffffff');dots[i].scale.set(o!=null?1.7:1,o!=null?1+h:1,o!=null?1.7:1);}
  });
  const f=G.fest?`🎉 Festival: sisi ${BOARD[G.fest.side*11].name} sewa dobel`:(G.round%4==3?`📣 Ronde depan festival di sisi ${BOARD[G.festNext*11].name}`:'');
@@ -1208,8 +1216,711 @@ function mergeStatic(root){
   const mesh=new THREE.Mesh(g,m);mesh.userData.merged=true;mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);}
  for(const o of old)o.parent.remove(o);}
 
+
+// ================= VERSI PAPAN: Nusantara (asli), Jabodetabek, Dunia =================
+const BASE_TILES=BOARD.map(t=>({...t}));
+const BASE_MAP={id:'nusantara',label:'Nusantara',title:['JURAGAN','NUSANTARA'],around:'berkeliling Nusantara',stageDesc:'Kuis geografi dengan hadiah dobel.',
+ names:{tren:'Tren Indonesia',bangsa:'Wawasan Kebangsaan',stage:'Panggung Kuis'},demo:['Medan','Padang'],
+ tiles:BASE_TILES,cityq:CITYQ,landmark:LANDMARK,easy:parseQ(QUIZ_EASY),hard:parseQ(QUIZ_HARD),tren:Q_TREN,bangsa:Q_BANGSA,chance:CHANCE,fund:FUND,isles:ISLES.map(p=>({p})),ll};
+// bangunan serbaguna untuk lokasi baru: LM(jenis, warna)
+function LM(type,c){return k=>{const {B,C,P,O,palm,roof,water,mountain}=k,W='#f4f1e8',D='#2b2f36',glass='#bfe6ff',ground=()=>B(84,3,52,'#8fbf6a');
+ const win=(x,y,w,n,z)=>{for(let i=0;i<n;i++)B(w,6,1,glass,x,y+i*11,z);};
+ switch(type){
+ case 'park':ground();for(const [x,z,h] of [[-30,-8,30],[-12,10,22],[24,-10,36],[34,12,20]]){C(2,3,h*.5,'#7a5230',x,3,z,6);O(h*.34,c,x,3+h*.66,z,1,1.1,1);}B(14,10,10,W,4,3,0);P(11,8,'#a9472c',4,13,0);break;
+ case 'stadium':B(84,3,52,'#c9ced4');C(34,30,20,'#d8dee3',0,3,0,24);C(26,26,3,'#3f9a4a',0,23,0,24);for(let i=0;i<12;i++){const a=i*.5236;B(5,24,5,c,Math.cos(a)*34,3,Math.sin(a)*24);}for(const x of [-36,36]){B(3,50,3,'#888',x,3,-18);B(10,6,4,'#ffe27a',x,53,-18);}break;
+ case 'dome':B(70,22,30,W);win(-22,6,12,1,15.5);win(0,6,12,1,15.5);win(22,6,12,1,15.5);O(20,c,0,26,0,1,.75,1);C(1,1,18,'#888',0,38,0,6);B(10,6,1,'#e0453a',5,50,0);break;
+ case 'monument':B(84,3,52,'#c9c2b4');B(30,8,30,W,0,3);P(12,64,c,0,11,0);O(5,'#ffd23a',0,78,0);palm(-32,0);palm(32,0);break;
+ case 'factory':B(84,3,52,'#b7b2a8');B(46,22,30,c,-12,3);for(let i=0;i<3;i++)roof(16,8,30,'#7d8a96',-27+i*15,25,0);for(const [x,h] of [[22,48],[34,38]]){C(5,6,h,'#d8d2c4',x,3,-6);C(5.5,5.5,5,'#e0453a',x,h-4,-6);O(6,'#eee',x+4,h+9,-6);}break;
+ case 'arch':ground();for(const x of [-28,28]){B(12,40,14,c,x,3);P(10,12,D,x,43,0);}B(68,10,12,c,0,35);B(40,6,13,W,0,37);palm(-10,-16);palm(12,16);break;
+ case 'bridge':water();B(86,4,16,'#c9ced4',0,14);for(const x of [-22,22]){B(5,42,5,c,x,0,-8);B(5,42,5,c,x,0,8);B(5,4,20,c,x,40);for(let i=1;i<=3;i++)for(const s of [-1,1])B(2,34-i*9,2,c,x+s*i*7,18,0);}break;
+ case 'towers':B(84,3,52,'#9aa4ad');for(const [x,h,z,w] of [[-30,46,4,15],[-12,70,-10,16],[8,56,6,14],[28,84,-6,15]]){B(w,h,w,c,x,3,z);win(x,10,w-4,Math.floor((h-10)/11),z+w/2+.5);B(w*.5,5,w*.5,W,x,h+3,z);}break;
+ case 'mall':B(80,30,32,W);B(84,7,36,c,0,30);B(26,20,2,glass,0,0,17);B(36,5,6,c,0,22,19);win(-30,6,10,2,16.5);win(30,6,10,2,16.5);for(const x of [-36,36])palm(x,20,24);break;
+ case 'house':ground();for(const [x,z,cc] of [[-24,-6,c],[4,6,'#e8d9b5'],[28,-10,'#d9e4ea']]){B(22,18,20,cc,x,3,z);roof(30,13,28,'#a9472c',x,21,z);B(5,10,1,'#6b4a2a',x,3,z+10.5);}palm(-4,-18);break;
+ case 'campus':ground();B(74,20,24,'#e8d9b5',0,3);for(let x=-30;x<=30;x+=10)B(3,20,2,W,x,3,13);roof(80,10,30,c,0,23,0);B(18,30,18,W,0,3,-6);roof(26,16,26,c,0,44,-6);break;
+ case 'harbor':water();B(84,5,14,'#8d949c',0,3,-16);k.boat(-6,3,8,48,c);for(const [x,cc] of [[-16,'#2f9bff'],[-4,'#f2c230'],[8,'#22c55e']])B(11,9,10,cc,x,9,8);for(const x of [20,34]){B(4,46,4,'#f2a01f',x,6,-16);B(24,4,4,'#f2a01f',x-8,50,-16);}break;
+ case 'wheel':B(84,3,52,'#e8c7e0');{const t=add(k.g,new THREE.TorusGeometry(32,1.8,6,30),mat(c),0,42,0);for(let i=0;i<8;i++){const a=i*.785;const s=B(64,1,1,'#eee',0,41.5,0);s.rotation.z=a;O(4.5,['#e0453a','#2f9bff','#f2c230','#22c55e'][i%4],Math.cos(a)*32,42+Math.sin(a)*32,0);}}for(const s of [-1,1]){const l=B(4,48,4,'#888',s*12,0,4);l.rotation.z=s*.45;l.position.y=21;}break;
+ case 'airport':B(84,3,52,'#8d949c');B(54,14,18,W,-8,3,-12);C(4,5,44,'#c9ced4',30,3,-12);B(16,9,14,c,30,47,-12);O(6,'#fff',-4,18,14,4.2,1,1);B(12,2,46,'#d8dee3',-6,16,14);B(4,14,2,c,-25,20,14);break;
+ case 'oldtown':B(84,3,52,'#c9b79a');B(70,24,24,c,0,3,-6);for(let x=-28;x<=28;x+=11){B(5,10,1,'#6b4a2a',x,8,6.5);B(5,8,1,'#6b4a2a',x,19,6.5);}roof(76,14,32,'#a9472c',0,27,-6);B(12,14,12,c,0,39,-6);roof(17,13,17,'#a9472c',0,53,-6);C(2,2,8,D,0,6,18);break;
+ case 'station':B(84,3,52,'#8d949c');B(66,24,26,W,0,3,-10);roof(72,16,32,c,0,27,-10);for(let x=-24;x<=24;x+=12)B(7,14,1,D,x,3,3.5);B(70,12,11,'#d6362b',0,6,15);B(70,4,11,W,0,18,15);for(let x=-28;x<=28;x+=11)B(6,5,1,glass,x,11,21);break;
+ case 'market':B(84,3,52,'#c9c2b4');for(let i=0;i<4;i++){const x=-30+i*20;B(16,12,18,'#9a6b3a',x,3);roof(24,10,24,[c,'#2f9bff','#22c55e','#e0453a'][i],x,22,0);for(const s of [-1,1])B(2,8,2,D,x+s*7,15,8);for(let j=0;j<3;j++)O(3,['#f28c28','#d9579b','#f2c230'][j],x-4+j*4,18,10);}break;
+ case 'arts':ground();B(56,26,30,'#e9e4d6',0,3,-4);for(let x=-20;x<=20;x+=8)B(3,26,3,c,x,3,12);roof(64,16,38,c,0,29,-4);O(7,'#ffd23a',0,52,-4);O(4,W,-32,10,16);O(4,'#e0453a',32,10,16);break;
+ case 'fair':B(84,3,52,'#c9c2b4');for(const [x,cc] of [[-24,c],[0,'#e0453a'],[24,'#2f9bff']]){C(12,12,14,W,x,3,0,8);P(16,20,cc,x,17,0,8);B(8,5,1,'#ffd23a',x,39,0);}for(let i=0;i<9;i++)O(2.4,['#ffd23a','#e0453a','#22c55e'][i%3],-36+i*9,44+(i%2)*4,18);break;
+ case 'cafe':B(84,3,52,'#c9c2b4');B(44,28,24,'#f1ead8',-12,3,-8);B(46,7,26,c,-12,31,-8);for(let x=-28;x<=4;x+=16)B(10,12,1,glass,x,7,4.5);for(const x of [14,30]){C(1,1,16,'#888',x,3,12,6);P(12,8,x>20?c:'#e0453a',x,19,12,8);C(5,5,3,W,x,10,12);}palm(32,-14);break;
+ case 'fountain':B(84,3,52,'#8d949c');C(34,36,7,'#c9ced4',0,3,0,24);C(28,28,2,'#4aa3df',0,10,0,24);C(6,9,42,c,0,10,0,8);C(10,10,4,'#d9b23c',0,52,0,10);for(const x of [-4,4]){C(2,3,12,'#3f6b52',x,56,0,6);O(3,'#3f6b52',x,71,0);}for(let i=0;i<8;i++){const a=i*.785;C(.5,1.5,14,glass,Math.cos(a)*19,10,Math.sin(a)*19,5);}break;
+ case 'monas':ground();B(46,6,40,'#d8d2c4',0,3);B(30,8,28,'#e9e4d6',0,9);{const o=C(5,10,72,c,0,17,0,4);o.rotation.y=.785;}B(16,4,16,'#d8d2c4',0,89);P(6,16,'#f2a01f',0,93,0,7);O(4,'#ffd23a',0,100,0);break;
+ case 'temple':ground();for(let i=0;i<4;i++){B(40-i*8,9,30-i*6,W,0,3+i*17);roof(58-i*11,9,46-i*9,c,0,12+i*17,0);}P(4,16,'#d9b23c',0,71,0,8);palm(-34,10);palm(34,10);break;
+ case 'pagoda':ground();for(let i=0;i<5;i++){C(14-i*2,14-i*2,10,'#e9d6b0',0,3+i*15,0,8);const r=C(9-i,22-i*3,6,c,0,13+i*15,0,8);}P(3,14,'#d9b23c',0,78,0,8);palm(-32,8);break;
+ case 'hanok':ground();for(const [x,z,s] of [[-20,8,1],[18,-8,1.25]]){B(30*s,16*s,20*s,'#e8d9b5',x,3,z);for(const d of [-10,0,10])B(2,16*s,1,'#6b3f22',x+d*s,3,z+10*s+.5);roof(48*s,12*s,34*s,c,x,3+16*s,z);B(22*s,3,3,'#333',x,3+28*s,z);}break;
+ case 'church':ground();B(32,28,30,c,0,3);roof(40,18,36,'#8a3520',0,31,0);for(const x of [-22,22]){B(12,52,12,c,x,3,6);P(9,18,'#8a3520',x,55,6);B(5,8,1,D,x,40,12.5);}B(9,16,1,'#6b4a2a',0,3,15.5);B(3,14,2,'#d9b23c',0,49,0);B(10,3,2,'#d9b23c',0,56,0);break;
+ case 'mosque':ground();B(52,24,30,c,0,3);O(16,'#2f9b8f',0,31,0,1,1.05,1);P(2,10,'#d9b23c',0,47,0,8);for(const x of [-35,35]){C(4,5,62,c,x,3,0,8);C(6,6,4,W,x,50,0,8);P(5,13,'#2f9b8f',x,65,0,8);}for(let x=-18;x<=18;x+=12)B(6,12,1,D,x,3,15.5);break;
+ case 'onion':ground();B(56,24,26,c,0,3);for(const [x,h,cc] of [[-24,30,'#2f9bff'],[0,48,'#d9b23c'],[24,34,'#22c55e']]){C(7,7,h,W,x,27,0,8);O(10,cc,x,30+h,0,1,1.15,1);P(3,11,cc,x,38+h,0,8);}break;
+ case 'twins':ground();for(const x of [-18,18]){let y=3;for(const [r,h] of [[12,40],[10,20],[7,14],[4,10]]){C(r,r,h,c,x,y,0,10);y+=h;}C(.6,1.5,16,'#888',x,y,0,6);}B(24,4,6,'#8fa8b8',0,44);break;
+ case 'pyramid':B(84,3,52,'#e2c58a');P(34,46,c,-10,3,-6);P(22,30,'#c9a96a',22,3,4);P(12,16,'#b9955a',34,3,20);B(18,8,9,'#b9955a',-22,3,18);O(5,'#b9955a',-13,17,18);palm(38,-14);break;
+ case 'savanna':B(84,3,52,'#d9b86a');for(const [x,z] of [[-30,-8],[30,-12]]){C(2,3,24,'#7a5230',x,3,z,6);O(14,'#5d8a3a',x,30,z,1.4,.4,1.2);}for(const s of [-1,1])for(const d of [-5,5])C(1.6,1.6,20,'#e8b84a',4+d*1.4,3,8+s*4,6);B(20,11,10,'#e8b84a',4,21,8);{const n=B(5,30,5,'#e8b84a',15,26,8);n.rotation.z=-.3;}B(11,7,7,'#e8b84a',21,54,8);for(const [x,y] of [[0,26],[8,28],[13,40],[17,48]])O(2,'#8a5a2e',x,y,13.5);break;
+ case 'mountain':water();B(60,22,30,c,0,3,-10);B(40,6,24,'#6f9a52',0,25,-10);for(const [x,z] of [[-36,-8],[36,-8]])mountain(x,z,14,24,c);for(let i=0;i<5;i++)B(8,8+i%3*5,8,W,-24+i*12,3,14);break;
+ case 'obelisk':B(84,3,52,'#c9c2b4');{const o=C(4,8,76,c,0,3,0,4);o.rotation.y=.785;}P(6,10,c,0,79,0);for(const x of [-30,30]){B(18,20,18,'#e8d9b5',x,3,-10);roof(24,8,24,'#7d8a96',x,23,-10);}palm(-20,18,24);palm(20,18,24);break;
+ case 'statue':water();mountain(0,-4,34,44,'#3f7d46');C(5,7,26,c,0,42,-4,8);O(5,c,0,73,-4);B(40,5,5,c,0,61,-4);break;
+ case 'needle':ground();C(4,9,70,'#c9ced4',0,3,0,8);C(14,10,10,c,0,64,0,16);C(3,3,22,'#c9ced4',0,74,0,8);C(.7,1,14,'#888',0,96,0,6);for(const [x,h] of [[-28,28],[26,36]])B(14,h,14,'#8fb4d6',x,3,-8);break;
+ case 'columns':ground();B(72,6,36,'#d8d2c4',0,3);B(66,4,32,c,0,9);for(let x=-28;x<=28;x+=11.2)for(const z of [-11,11])C(2.6,3,28,c,x,13,z,8);B(68,5,32,c,0,41);{const r=P(30,14,'#d9c9a6',0,46,0);r.scale.set(1.6,1,.7);}break;
+ case 'palace':ground();B(76,26,24,c,0,3,-6);for(let x=-32;x<=32;x+=8){B(4,9,1,D,x,8,6.5);B(4,7,1,D,x,20,6.5);}B(80,4,28,W,0,29,-6);for(const x of [-32,32]){B(12,14,14,c,x,33,-6);roof(17,12,19,'#4b5563',x,47,-6);}O(10,'#4b5563',0,38,-6);break;
+ case 'colosseum':ground();for(let r=0;r<3;r++){const n=16-r;for(let i=0;i<n;i++){if(r==2&&i>8)continue;const a=i/16*6.283,x=Math.cos(a)*34,z=Math.sin(a)*23;const s=B(9,13,4,c,x,3+r*16,z);s.rotation.y=-a+1.571;B(11,3,6,'#b99a6a',x,16+r*16,z).rotation.y=-a+1.571;}}C(24,24,2,'#c9a96a',0,3,0,20);break;
+ case 'gate':ground();for(let x=-28;x<=28;x+=14)B(6,40,12,c,x,3);B(70,10,16,c,0,43);B(30,8,12,c,0,53);for(const x of [-7,0,7])B(5,8,8,'#3f8f6a',x,61);O(4,'#3f8f6a',0,75,0);break;
+ case 'windmill':B(84,3,52,'#8fbf6a');C(11,17,44,c,-10,3,-4,8);P(14,14,'#5a3a20',-10,47,-4,8);for(const a of [.6,2.17]){const s=B(6,66,2,W,-10,13,9);s.rotation.z=a;s.position.y=46;}for(let i=0;i<8;i++){C(.6,.6,7,'#2e7d46',10+i*4,3,14,4);O(3,['#e0453a','#f2c230','#d9579b'][i%3],10+i*4,12,14);}B(84,1,8,'#3fa9d8',0,3,24);break;
+ case 'pearl':ground();C(2,2,82,'#c9ced4',0,3,0,8);for(const x of [-10,10]){const l=C(1.5,1.5,36,'#c9ced4',x,3,0,6);l.rotation.z=x>0?.3:-.3;}O(14,c,0,32,0);O(10,c,0,62,0);O(5,c,0,82,0);C(.6,.8,16,'#888',0,87,0,5);for(const [x,h] of [[-30,30],[30,42]])B(14,h,14,'#8fb4d6',x,3,-10);break;
+ case 'opera':water();B(70,7,32,'#c9b79a',0,3);for(const [x,h,z] of [[-20,30,4],[-6,42,-2],[10,36,6],[24,24,0]]){const s=P(13,h,c,x,9,z,4);s.scale.set(1,1,.45);s.rotation.z=-.3;s.rotation.y=0;}break;
+ case 'burj':B(84,3,52,'#e2c58a');{let y=3;for(const [r,h] of [[16,24],[12,22],[9,20],[6,18],[3,14]]){C(r*.85,r,h,c,0,y,0,6);y+=h;}C(.5,1.6,20,'#888',0,y,0,5);}palm(-30,8);palm(30,-8);break;
+ case 'merlion':water();C(20,24,8,'#c9ced4',0,3,0,16);C(7,12,30,c,0,11,0,8);O(12,c,0,48,0);O(15,'#d8d2c4',0,48,-5,1,1,.6);for(const x of [-5,5])O(1.8,D,x,52,11);const j=B(3,3,30,glass,0,40,24);j.rotation.x=.5;break;
+ case 'hills':B(84,3,52,'#c9a96a');mountain(-16,-10,34,38,c);mountain(22,-12,30,32,'#7a8a4a');for(let i=0;i<9;i++)B(4.5,9,2,W,-24+i*6,24+(i%2),10);for(const x of [-34,34])palm(x,16,40);break;
+ case 'eiffel':ground();for(const sx of [-1,1])for(const sz of [-1,1]){const l=B(5,34,5,c,sx*13,3,sz*10);l.rotation.z=sx*.34;l.rotation.x=-sz*.26;}B(30,4,24,c,0,32);{const m=C(4,11,32,c,0,36,0,4);m.rotation.y=.785;}B(12,3,12,c,0,66);{const t=C(1.2,4,28,c,0,69,0,4);t.rotation.y=.785;}O(2.5,'#ffd23a',0,99,0);palm(-34,14,20);palm(34,14,20);break;
+ case 'torii':ground();for(const x of [-22,22])C(3.5,4,48,c,x,3,10,8);B(62,6,8,c,0,48,10);B(50,4,6,c,0,38,10);B(66,3,9,D,0,54,10);mountain(0,-14,30,44,'#6b7fa8','#f4f8fb');for(const x of [-34,34])O(9,'#f4a6c0',x,22,-4);break;
+ case 'alps':B(84,3,52,'#8fbf6a');mountain(-18,-10,30,60,'#6e7780','#f4f8fb');mountain(16,-12,34,72,'#5d666f','#f4f8fb');B(20,14,16,'#9a6b3a',8,3,14);roof(30,12,24,'#8a3520',8,17,14);break;
+ case 'bigben':water();B(30,20,20,c,-22,3);for(let x=-32;x<=-12;x+=7)P(3,9,c,x,23,0);B(18,68,18,c,14,3);B(21,16,21,'#e9d6a8',14,58);O(6,W,14,66,11,1,1,.2);B(1,5,1,D,14,66,12.5);B(4,1,1,D,16,66,12.5);P(13,20,'#2e6b45',14,74,0);break;
+ case 'liberty':water();C(22,26,10,'#c9b79a',0,3,0,10);B(18,20,18,'#d8d2c4',0,13);C(5,11,34,c,0,33,0,8);O(6,c,0,73,0);for(let i=0;i<5;i++){const a=(i-2)*.45,s=B(1.5,9,1.5,c,Math.sin(a)*7,75,0);s.rotation.z=-a;}{const arm=B(3.5,26,3.5,c,10,56,0);arm.rotation.z=-.3;}O(4,'#ffd23a',15,86,0);break;
+ default:ground();B(40,30,30,c,0,3);
+ }};}
+// ---------- rakit data versi baru ----------
+function parseLoc(txt){const out=[];for(const l of txt.trim().split('\n')){if(l[0]=='='){const [name,fest,lon,lat,lm]=l.slice(1).split('|'),[type,color]=lm.split(',');out.push({name,fest,lon:+lon,lat:+lat,type,color,q:[]});}else out[out.length-1].q.push(l.split('|'));}return out;}
+const QICON={jkt:'🏙️',tren:'🔥',pop:'🎵',bangsa:'🦅'};
+function makeMap(cfg){
+ const loc=parseLoc(cfg.loc),cityq={},landmark={};let c=0,a=0,u=0,q=0;
+ for(const x of loc){cityq[x.name]=x.q;landmark[x.name]=LM(x.type,x.color);}
+ const tiles=BASE_TILES.map(t=>{
+  if(t.type=='city'){const x=loc[c++];return {...t,name:x.name,fest:x.fest,lon:x.lon,lat:x.lat};}
+  if(t.type=='air'){const [name,icon,where]=cfg.air[a++];return {...t,name,icon,loc:where,desc:(icon=='✈️'?'Bandara':icon=='⚓'?'Pelabuhan':icon=='🚆'?'Stasiun':'Terminal')+' di '+where};}
+  if(t.type=='util'){return {...t,name:cfg.util[u++]};}
+  if(t.type=='quiz'){const sub=cfg.quiz?cfg.quiz[q++%cfg.quiz.length]:t.sub;return {...t,sub,name:cfg.names[sub],icon:QICON[sub]};}
+  return {...t};});
+ const cards=list=>list.map(([text,fx,v])=>{if(fx=='nearair')return [cfg.near,fx,v];const r=fx=='city'&&cfg.swap[v];return r?[r[0],fx,r[1]]:[text,fx,v];});
+ return {...cfg,tiles,cityq,landmark,chance:cards(CHANCE),fund:cards(FUND)};}
+function sections(txt){const o={};let k;for(const l of txt.trim().split('\n')){if(l[0]=='#')o[k=l.slice(1)]=[];else o[k].push(l);}return o;}
+const EXTRA=sections(`#JEASY
+Ibu kota Provinsi Banten?|Serang|Tangerang|Cilegon|Tangerang Selatan
+Ibu kota Provinsi Jawa Barat?|Bandung|Bekasi|Bogor|Depok
+Jumlah kota administrasi di Jakarta?|5|4|6|3
+Kabupaten administrasi di Jakarta?|Kepulauan Seribu|Bogor|Bekasi|Tangerang
+Huruf "Bo" dalam Jabodetabek berasal dari?|Bogor|Bojong|Bona|Boyolali
+Huruf "De" dalam Jabodetabek berasal dari?|Depok|Demak|Denpasar|Delanggu
+Sungai utama yang melewati pusat Jakarta?|Ciliwung|Musi|Brantas|Kapuas
+Bandara kedua di Jakarta selain Soekarno-Hatta?|Halim Perdanakusuma|Husein|Juanda|Adisutjipto
+Teluk di utara Jakarta bernama?|Teluk Jakarta|Teluk Banten Utara|Teluk Bayur|Teluk Tomini
+Bus jalur khusus di Jakarta bernama?|TransJakarta|TransJogja|Suroboyo Bus|Metro Mini
+#JHARD
+Jakarta Selatan punya pusat pemerintahan di?|Kebayoran Baru|Pasar Minggu|Cilandak|Tebet
+Bendungan pemantau banjir di Bogor?|Katulampa|Jatiluhur|Gajah Mungkur|Sigura-gura
+Jalur kereta Jakarta-Bogor pertama beroperasi pada abad ke?|19|18|20|17
+Gunung di selatan Bogor selain Gede Pangrango?|Salak|Slamet|Ciremai|Guntur
+Pintu air terkenal di Jakarta Selatan-Pusat?|Manggarai|Katulampa|Sepuluh|Jagir
+Kota di Banten hasil pemekaran 2008?|Tangerang Selatan|Cilegon|Serang Raya|Depok
+Depok menjadi kota pada tahun?|1999|1989|2009|1979
+Kanal banjir lama Jakarta yang dirancang Van Breen?|Banjir Kanal Barat|Banjir Kanal Timur|Kali Malang|Cengkareng Drain
+#WEASY
+Ibu kota Jepang?|Tokyo|Kyoto|Osaka|Nagoya
+Ibu kota Prancis?|Paris|Lyon|Nice|Marseille
+Ibu kota Mesir?|Kairo|Alexandria|Luxor|Aswan
+Benua terluas?|Asia|Afrika|Amerika|Eropa
+Samudra terluas?|Pasifik|Atlantik|Hindia|Arktik
+Negara dengan bentuk seperti sepatu bot?|Italia|Yunani|Chili|Norwegia
+Negara berpenduduk terbanyak saat ini?|India|Tiongkok|Amerika Serikat|Indonesia
+Gurun panas terluas?|Sahara|Gobi|Kalahari|Atacama
+Negara terluas di dunia?|Rusia|Kanada|Tiongkok|Brasil
+Sungai yang identik dengan Mesir?|Nil|Amazon|Gangga|Mekong
+#WHARD
+Ibu kota Kanada?|Ottawa|Toronto|Vancouver|Montreal
+Ibu kota Australia?|Canberra|Sydney|Melbourne|Perth
+Ibu kota Turki?|Ankara|Istanbul|Izmir|Antalya
+Ibu kota Kazakhstan?|Astana|Almaty|Tashkent|Bishkek
+Danau terdalam di dunia?|Baikal|Tanganyika|Superior|Toba
+Pegunungan terpanjang di daratan?|Andes|Himalaya|Rocky|Alpen
+Selat antara Spanyol dan Maroko?|Gibraltar|Bosporus|Hormuz|Bering
+Negara tanpa pantai di Asia Tenggara?|Laos|Kamboja|Vietnam|Myanmar
+Terusan yang menghubungkan Atlantik dan Pasifik?|Panama|Suez|Kiel|Korintus
+Ibu kota Selandia Baru?|Wellington|Auckland|Christchurch|Dunedin
+#WTREN
+1Tuan rumah Piala Dunia 2022?|Qatar|Rusia|Brasil|Jerman|Digelar akhir tahun.
+1Juara Piala Dunia 2022?|Argentina|Prancis|Brasil|Kroasia|Menang adu penalti.
+1Tuan rumah Olimpiade 2024?|Paris|Tokyo|London|Los Angeles|Dibuka di Sungai Seine.
+1Chatbot yang meledak sejak akhir 2022?|ChatGPT|Clippy|Siri|Cortana|Buatan OpenAI.
+1Film boneka serba pink tahun 2023?|Barbie|Frozen|Elemental|Wish|Ramai bersama Oppenheimer.
+1Girlband Korea beranggota Jennie, Lisa, Rose, Jisoo?|BLACKPINK|TWICE|NewJeans|aespa|Tur dunianya sangat laris.
+1Aplikasi teks saingan X dari Meta?|Threads|Signal|Mastodon|Discord|Rilis 2023.
+1Nama baru Twitter?|X|Z|Y|T|Diganti 2023.
+2Film biopik Christopher Nolan tahun 2023?|Oppenheimer|Dunkirk|Tenet|Napoleon|Tentang bom atom.
+2Penyanyi Eras Tour?|Taylor Swift|Adele|Dua Lipa|Beyonce|Tur berpendapatan sangat besar.
+2Negara pertama mendarat dekat kutub selatan Bulan (2023)?|India|Rusia|Jepang|Amerika Serikat|Misi Chandrayaan-3.
+2Lagu duet Rose dan Bruno Mars (2024)?|APT.|Espresso|Flowers|Seven|Diambil dari permainan minum Korea.
+2Boneka bergigi runcing yang viral 2024?|Labubu|Furby|Molly|Sonny Angel|Dijual dalam kotak kejutan.
+2Juara Euro 2024?|Spanyol|Inggris|Jerman|Prancis|Menang di final Berlin.
+2Presiden AS yang dilantik Januari 2025?|Donald Trump|Joe Biden|Kamala Harris|Barack Obama|Masa jabatan kedua.
+3Penyanyi "Flowers" (2023)?|Miley Cyrus|Olivia Rodrigo|SZA|Billie Eilish|Meraih Grammy.
+3Penerima Nobel Sastra 2024?|Han Kang|Jon Fosse|Annie Ernaux|Haruki Murakami|Penulis Korea Selatan.
+3Perusahaan chip yang nilainya melonjak karena AI?|Nvidia|Nokia|Kodak|BlackBerry|Pembuat GPU.
+3Paus yang terpilih tahun 2025?|Leo XIV|Fransiskus II|Benediktus XVII|Yohanes XXIV|Asal Amerika Serikat.
+3Negara anggota baru ASEAN tahun 2025?|Timor-Leste|Papua Nugini|Bangladesh|Fiji|Anggota ke-11.
+#WWAWASAN
+1Kepanjangan PBB?|Perserikatan Bangsa-Bangsa|Persatuan Bangsa Barat|Perhimpunan Benua Besar|Pakta Bersama Bangsa|Berdiri 1945.
+1Penemu lampu pijar yang dipopulerkan?|Thomas Edison|Graham Bell|Isaac Newton|James Watt|Mengembangkan lampu praktis.
+1Manusia pertama di Bulan?|Neil Armstrong|Yuri Gagarin|Buzz Aldrin|John Glenn|Tahun 1969.
+1Planet terbesar?|Jupiter|Saturnus|Bumi|Neptunus|Raksasa gas.
+1Bahasa dengan penutur asli terbanyak?|Mandarin|Inggris|Hindi|Arab|Ratusan juta penutur.
+2Perang Dunia II berakhir tahun?|1945|1939|1918|1950|Jepang menyerah.
+2Penulis Romeo and Juliet?|Shakespeare|Dickens|Tolstoy|Homer|Dramawan Inggris.
+2Pelukis Mona Lisa?|Leonardo da Vinci|Michelangelo|Raphael|Picasso|Era Renaisans.
+2Markas UNESCO di kota?|Paris|Jenewa|New York|Roma|Mengurus warisan dunia.
+2Penemu telepon yang umum diakui?|Graham Bell|Edison|Marconi|Tesla|Paten 1876.
+2Organ terbesar tubuh manusia?|Kulit|Hati|Otak|Paru-paru|Melindungi tubuh.
+2Mata uang bersama banyak negara Eropa?|Euro|Pound|Franc|Krona|Beredar 2002.
+2Konferensi Asia-Afrika digelar di?|Bandung|Jakarta|New Delhi|Kairo|Tahun 1955.
+3Perang Dunia I dimulai tahun?|1914|1918|1905|1939|Dipicu peristiwa Sarajevo.
+3Tahun Revolusi Prancis dimulai?|1789|1776|1815|1848|Penjara Bastille diserbu.
+3Penemu penisilin?|Alexander Fleming|Louis Pasteur|Edward Jenner|Robert Koch|Tahun 1928.
+3Kantor pusat WHO?|Jenewa|New York|Wina|Den Haag|Organisasi kesehatan dunia.
+3Negara penggagas Gerakan Non-Blok selain Indonesia?|Yugoslavia|Jepang|Australia|Kanada|Bersama India, Mesir, Ghana.
+3Unsur kimia bersimbol Au?|Emas|Perak|Aluminium|Argon|Dari kata aurum.
+3Dinasti yang menyelesaikan bentuk Tembok Besar yang banyak terlihat kini?|Ming|Han|Qing|Tang|Dibangun abad ke-14 sampai 17.`);
+const MAPS={nusantara:BASE_MAP};
+MAPS.jabodetabek=makeMap({id:'jabodetabek',quiz:['jkt','tren','pop','jkt','tren','bangsa'],label:'Jabodetabek',title:['JURAGAN','JABODETABEK'],around:'berkeliling Jakarta dan sekitarnya',stageDesc:'Kuis seputar Jabodetabek dengan hadiah dobel.',
+ names:{jkt:'Jabodetabek',tren:'Tren Viral',pop:'Musik & Artis',bangsa:'Wawasan Kebangsaan',stage:'Panggung Kuis'},demo:['Sentul','Cibinong'],loc:`=Bogor|Kota Hujan|106.80|-6.60|park,#3f8f45
+Julukan paling terkenal Kota Bogor?|Kota Hujan|Kota Pahlawan|Kota Kembang|Kota Udang|Curah hujannya tinggi.
+Kebun raya terkenal di pusat Bogor?|Kebun Raya Bogor|Kebun Raya Cibodas|Kebun Raya Purwodadi|Kebun Raya Bedugul|Berdiri tahun 1817.
+Makanan khas Bogor berkuah kuning?|Soto mi|Coto|Rawon|Tinutuan|Soto mi memakai risol.
+Istana presiden di Bogor?|Istana Bogor|Istana Cipanas|Istana Merdeka|Istana Tampaksiring|Ada rusa di halamannya.
+Nama Bogor pada masa Belanda?|Buitenzorg|Weltevreden|Hollandia|Fort de Kock|Artinya bebas dari kesibukan.
+=Sentul|Sirkuit Sentul|106.86|-6.57|stadium,#e0453a
+Sentul terkenal dengan arena apa?|Sirkuit balap|Arena pacuan kuda|Kolam ombak|Arena ski|Sirkuit Internasional Sentul.
+Sentul berada di kabupaten?|Bogor|Bekasi|Tangerang|Sukabumi|Masuk Kecamatan Babakan Madang.
+Jalan tol yang melewati Sentul?|Jagorawi|Cipularang|Cikampek|Merak|Jakarta-Bogor-Ciawi.
+Tol Jagorawi mulai beroperasi tahun?|1978|1965|1990|2005|Tol pertama di Indonesia.
+Gedung konvensi besar di Sentul bernama?|SICC|JCC|ICE|JIExpo|Sentul International Convention Center.
+=Cibinong|Pusat Sains|106.85|-6.48|dome,#2f9bff
+Cibinong adalah ibu kota kabupaten?|Bogor|Bekasi|Tangerang|Karawang|Pusat pemerintahan Kabupaten Bogor.
+Cibinong masuk provinsi?|Jawa Barat|Banten|Jakarta|Jawa Tengah|Bagian dari Jabodetabek.
+Stadion besar di Cibinong?|Pakansari|Patriot|Manahan|Si Jalak Harupat|Markas Persikabo.
+Lembaga riset yang punya kompleks besar di Cibinong?|BRIN|BMKG|BPS|BPOM|Dulu dikenal sebagai kawasan LIPI.
+Sungai besar yang melewati Cibinong menuju Jakarta?|Ciliwung|Citarum|Cisadane|Brantas|Berhulu di kawasan Puncak.
+=Bekasi|Kota Patriot|106.99|-6.24|monument,#e0453a
+Julukan Kota Bekasi?|Kota Patriot|Kota Hujan|Kota Santri|Kota Intan|Dipakai juga untuk nama stadion.
+Bekasi berada di sebelah mana Jakarta?|Timur|Barat|Selatan|Utara|Berbatasan dengan Jakarta Timur.
+Stadion utama Kota Bekasi?|Patriot Candrabhaga|Pakansari|Wibawa Mukti Lama|Benteng|Dipakai saat Asian Games 2018.
+Sungai yang membelah Kota Bekasi?|Kali Bekasi|Kali Angke|Kali Pesanggrahan|Kali Mas|Kali Bekasi membelah kota.
+Penyair "Antara Karawang dan Bekasi"?|Chairil Anwar|Taufiq Ismail|W.S. Rendra|Sapardi|Puisi tentang pejuang yang gugur.
+=Cikarang|Kawasan Industri|107.14|-6.28|factory,#8d949c
+Cikarang terkenal sebagai?|Kawasan industri|Kawasan wisata pantai|Kota pelajar|Sentra garam|Banyak pabrik berdiri di sini.
+Cikarang berada di kabupaten?|Bekasi|Karawang|Bogor|Purwakarta|Pusat Kabupaten Bekasi.
+Jalan tol utama yang melewati Cikarang?|Jakarta-Cikampek|Jagorawi|Jakarta-Tangerang|Bocimi|Ada gerbang Cikarang Barat.
+Kota mandiri terkenal di Cikarang?|Jababeka|BSD|Alam Sutera|Sentul City|Jababeka berkembang sejak 1989.
+Perusahaan yang merintis kawasan Jababeka bergerak di?|Pengembang kawasan|Penerbangan|Perbankan|Tambang|PT Jababeka Tbk.
+=Harapan Indah|Gerbang Bekasi Barat|106.97|-6.18|arch,#f2c230
+Harapan Indah berada di kota?|Bekasi|Depok|Tangerang|Bogor|Dekat perbatasan Jakarta Timur.
+Harapan Indah dikenal sebagai?|Kawasan perumahan|Pelabuhan|Bandara|Tambang|Kota mandiri di Bekasi.
+Wilayah Jakarta yang berbatasan dengan Harapan Indah?|Jakarta Timur|Jakarta Barat|Jakarta Selatan|Jakarta Pusat|Dekat Cakung.
+Kanal pengendali banjir di sisi timur Jakarta?|Banjir Kanal Timur|Banjir Kanal Barat|Kali Mookervart|Selokan Mataram|Disingkat BKT.
+Rangkaian tol lingkar luar Jakarta disingkat?|JORR|JLNT|LRT|JPO|Jakarta Outer Ring Road.
+=Tangerang|Kota Benteng|106.63|-6.18|bridge,#d6362b
+Sungai yang membelah Kota Tangerang?|Cisadane|Ciliwung|Citarum|Bekasi|Ada Festival Cisadane.
+Tangerang berada di provinsi?|Banten|Jawa Barat|Jakarta|Lampung|Berbatasan dengan Jakarta Barat.
+Julukan lama Tangerang?|Kota Benteng|Kota Hujan|Kota Angin|Kota Udang|Ada komunitas Cina Benteng.
+Makanan khas Tangerang berupa mi berkuah kental?|Laksa Tangerang|Mie Aceh|Mie Celor|Lomie Semarang|Dijajakan di Kawasan Kuliner Laksa.
+Bendungan tua di Sungai Cisadane?|Pintu Air Sepuluh|Katulampa|Manggarai|Jatiluhur|Dibangun masa Belanda.
+=BSD City|Serpong|106.65|-6.30|towers,#8fb4d6
+BSD adalah singkatan dari?|Bumi Serpong Damai|Bintaro Sektor Delapan|Banten Smart District|Bumi Sentosa Dua|Kota mandiri di Serpong.
+Pusat pameran besar di BSD?|ICE|JCC|JIExpo|SICC|Indonesia Convention Exhibition.
+BSD berada di wilayah kabupaten atau kota?|Tangerang dan Tangsel|Bekasi|Depok|Bogor Kota|Wilayahnya lintas dua daerah.
+Stasiun KRL yang dekat kawasan BSD?|Rawa Buntu|Sudimara Lama|Manggarai|Cawang|Ada di lintas Rangkasbitung.
+Pasar bergaya terbuka yang terkenal di BSD?|Pasar Modern BSD|Pasar Santa|Pasar Baru|Pasar Klewer|Terkenal dengan jajanan malam.
+=Alam Sutera|Kawasan Mandiri|106.65|-6.24|mall,#d9579b
+Alam Sutera berada di kota?|Tangerang|Depok|Bekasi|Bogor|Meliputi Kota Tangerang dan Tangsel.
+Jalan tol yang punya akses ke Alam Sutera?|Jakarta-Tangerang|Jagorawi|Cikampek|Cipularang|Ada gerbang KM 15.
+Universitas berikut yang punya kampus di Alam Sutera?|Binus|UGM|ITS|Unpad|Binus Alam Sutera.
+Toko furnitur Swedia pertama di Indonesia dibuka di Alam Sutera, namanya?|IKEA|Informa|Ace|Courts|Dibuka tahun 2014.
+Mal di kawasan Alam Sutera bernama?|Mall @ Alam Sutera|Summarecon Mall|AEON Sentul|Margo City|Berada di Jalur Sutera Barat.
+=Bintaro|Bintaro Jaya|106.73|-6.27|house,#c96f4a
+Bintaro berada di perbatasan Jakarta Selatan dan?|Tangerang Selatan|Depok|Bekasi|Bogor|Kawasannya lintas provinsi.
+Pengembang Bintaro Jaya?|Jaya Real Property|Summarecon|Lippo|Sinar Mas|Berkembang sejak akhir 1970-an.
+Stasiun KRL yang ada di kawasan Bintaro?|Pondok Ranji|Cawang|Tebet|Cakung|Lintas Tanah Abang-Rangkasbitung.
+Bintaro Jaya terbagi dalam penamaan?|Sektor|Klaster huruf Yunani|Blok angka Romawi saja|Dusun|Warga biasa menyebut Sektor 1 sampai 9.
+Perguruan tinggi kedinasan keuangan di Bintaro?|PKN STAN|IPDN|STIS|Akmil|Mencetak pegawai Kementerian Keuangan.
+=Margonda|Depok|106.83|-6.38|campus,#f2c230
+Margonda adalah jalan utama kota?|Depok|Bogor|Bekasi|Tangerang|Penuh mal dan tempat makan.
+Universitas besar dengan kampus di Depok?|Universitas Indonesia|ITB|Unair|Undip|Jaket almamaternya kuning.
+Buah yang jadi ikon Depok?|Belimbing|Salak|Durian|Mangga|Ada belimbing dewa.
+Ujung utara Jalan Margonda mengarah ke?|Lenteng Agung|Cibinong|Ciputat|Cileungsi|Tersambung ke Jakarta Selatan.
+Margonda diambil dari nama seorang?|Pejuang|Saudagar Belanda|Pelukis|Wali kota pertama|Margonda gugur di masa revolusi.
+=Cimanggis|Gerbang Depok Timur|106.87|-6.37|house,#2e9e5b
+Cimanggis adalah kecamatan di kota?|Depok|Bogor|Bekasi|Tangerang|Di sisi timur laut Depok.
+Jalan raya utama yang melewati Cimanggis?|Raya Bogor|Raya Serpong|Daan Mogot|Pantura|Menghubungkan Jakarta dan Bogor.
+Kereta yang melayani koridor Cibubur sejak 2023?|LRT Jabodebek|MRT|Whoosh|TransJogja|Jalur Cawang-Harjamukti.
+Stasiun ujung LRT Jabodebek lintas Cibubur?|Harjamukti|Dukuh Atas|Jati Mulya|Lebak Bulus|Berada di Depok.
+Jalan tol baru yang melintasi Cimanggis menuju Cibitung?|Cimanggis-Cibitung|Cisumdawu|Bocimi|Serpong-Cinere|Bagian lingkar luar kedua.
+=Cakung|Kawasan Timur|106.95|-6.18|factory,#b8c4cc
+Cakung berada di Jakarta?|Timur|Barat|Selatan|Pusat|Berbatasan dengan Bekasi.
+Terminal bus antarkota besar di Cakung?|Pulo Gebang|Kalideres|Lebak Bulus|Blok M|Terminal Terpadu Pulo Gebang.
+Kawasan industri di dekat Cakung?|Pulogadung|SCBD|Mega Kuningan|Kemang|JIEP Pulogadung.
+Stasiun KRL di lintas Bekasi?|Cakung|Palmerah|Tebet|Sudimara|Ada di antara Klender Baru dan Kranji.
+Kantor wali kota Jakarta Timur berada di?|Cakung|Jatinegara|Matraman|Cipayung|Di Jalan Dr. Sumarno, Pulo Gebang.
+=Jatinegara|Pasar Batu Akik|106.87|-6.21|station,#c96f4a
+Nama lama kawasan Jatinegara?|Meester Cornelis|Weltevreden|Molenvliet|Noordwijk|Sering disingkat Mester.
+Jatinegara terkenal dengan?|Stasiun dan pasar tua|Bandara|Pelabuhan|Sirkuit|Pasar Mester masih ramai.
+Jatinegara berada di Jakarta?|Timur|Barat|Utara|Selatan|Pintu gerbang timur.
+Pasar hewan dan batu akik terkenal di Jatinegara?|Rawa Bening|Santa|Asemka|Cipulir|Jakarta Gems Center Rawa Bening.
+Gereja tua di depan Stasiun Jatinegara bernama?|GPIB Koinonia|Katedral|Sion|Immanuel|Peninggalan masa kolonial.
+=Rawamangun|Velodrome|106.89|-6.19|stadium,#22c55e
+Arena balap sepeda di Rawamangun?|Jakarta International Velodrome|Istora|JIS|Patriot|Dipakai di Asian Games 2018.
+Perguruan tinggi negeri di Rawamangun?|UNJ|UI|IPB|UPN|Universitas Negeri Jakarta.
+Rawamangun berada di Jakarta?|Timur|Barat|Selatan|Utara|Kecamatan Pulo Gadung.
+Transportasi rel ringan yang berujung di Velodrome?|LRT Jakarta|MRT|KRL Bogor|Kereta Bandara|Kelapa Gading ke Velodrome.
+Olahraga yang lapangannya tua dan terkenal di Rawamangun?|Golf|Polo|Ski|Kriket salju|Jakarta Golf Club berdiri sejak 1872.
+=Tanjung Priok|Pelabuhan Utama|106.88|-6.11|harbor,#c0392b
+Tanjung Priok terkenal dengan?|Pelabuhan|Bandara|Pabrik teh|Candi|Pelabuhan tersibuk di Indonesia.
+Tanjung Priok berada di Jakarta?|Utara|Selatan|Barat|Pusat|Di tepi Teluk Jakarta.
+Pelabuhan ini mulai dibangun pada abad ke?|19|17|15|21|Dibuka tahun 1880-an.
+Pelabuhan lama yang digantikan Tanjung Priok?|Sunda Kelapa|Muara Angke Baru|Merak|Cirebon|Sunda Kelapa masih dipakai pinisi.
+Bangunan bergaya lama di seberang Pelabuhan Tanjung Priok?|Stasiun Tanjung Priok|Stasiun Gambir|Gedung Sate|Lawang Sewu|Stasiun megah dari era kolonial.
+=Kelapa Gading|Surga Kuliner|106.91|-6.16|mall,#f28c28
+Kelapa Gading terkenal dengan?|Kuliner dan mal|Sawah|Tambang|Pegunungan|Banyak restoran dan ruko.
+Kelapa Gading berada di Jakarta?|Utara|Selatan|Barat|Pusat|Dekat Sunter.
+Mal besar di Kelapa Gading?|Mall Kelapa Gading|Plaza Senayan|Pondok Indah Mall|Kota Kasablanka|Sering disebut MKG.
+Festival tahunan di Kelapa Gading?|Jakarta Fashion and Food Festival|Jakarta Fair|Java Jazz Kemayoran|Pekan Gudeg|Disingkat JF3.
+Pengembang utama kawasan Kelapa Gading?|Summarecon|Jaya Ancol|Alam Sutera|Sentul City|Mulai membangun 1970-an.
+=Ancol|Dunia Fantasi|106.84|-6.12|wheel,#d9579b
+Taman hiburan terkenal di Ancol?|Dunia Fantasi|Trans Studio|Jatim Park|Taman Safari|Sering disebut Dufan.
+Ancol berada di Jakarta?|Utara|Selatan|Timur|Barat|Di pesisir Teluk Jakarta.
+Akuarium besar di Ancol?|Sea World|Jakarta Aquarium Neo Soho|Umbul Ponggok|Seribu Air|Ada terowongan bawah air.
+Stadion megah dekat Ancol?|JIS|GBK|Pakansari|Lebak Bulus Lama|Jakarta International Stadium.
+Legenda terkenal dari Ancol?|Si Manis Jembatan Ancol|Malin Kundang|Sangkuriang|Timun Mas|Kisah Betawi yang sering difilmkan.
+=Cengkareng|Dekat Bandara|106.73|-6.14|airport,#2f9bff
+Cengkareng sering dipakai menyebut bandara?|Soekarno-Hatta|Halim|Kemayoran|Husein|Kode bandaranya CGK.
+Cengkareng berada di Jakarta?|Barat|Timur|Selatan|Pusat|Berbatasan dengan Tangerang.
+Bandara Soekarno-Hatta sebenarnya berada di kota?|Tangerang|Depok|Bekasi|Bogor|Secara wilayah masuk Banten.
+Bandara Soekarno-Hatta mulai beroperasi tahun?|1985|1975|1995|2001|Menggantikan Kemayoran.
+Arsitek terminal awal Soekarno-Hatta?|Paul Andreu|Ridwan Kamil|Renzo Piano|Norman Foster|Arsitek asal Prancis.
+=Kota Tua|Batavia Lama|106.81|-6.135|oldtown,#e8d9b5
+Museum bergedung balai kota lama di Kota Tua?|Museum Fatahillah|Museum Gajah|Museum Satria Mandala|Museum Geologi|Museum Sejarah Jakarta.
+Nama Jakarta pada masa VOC?|Batavia|Hollandia|Buitenzorg|Fort de Kock|Kota Tua adalah pusatnya.
+Kendaraan sewaan warna-warni di Kota Tua?|Sepeda onthel|Becak motor|Delman|Skuter salju|Disewa lengkap dengan topi.
+Museum wayang berada di kawasan?|Kota Tua|Senayan|Menteng|TMII saja|Dekat Taman Fatahillah.
+Tahun kota ini dinamai Jayakarta, yang kini jadi hari jadi Jakarta?|1527|1619|1945|1602|Diperingati tiap 22 Juni.
+=Grogol|Kampus Barat|106.79|-6.165|campus,#7b5ea7
+Grogol berada di Jakarta?|Barat|Timur|Utara|Selatan|Kecamatan Grogol Petamburan.
+Universitas swasta terkenal di Grogol?|Trisakti|Atma Jaya|Pancasila|Gunadarma|Bersebelahan dengan Untar.
+Peristiwa 1998 yang terjadi di kampus Grogol?|Tragedi Trisakti|Malari|Rengasdengklok|Bandung Lautan Api|12 Mei 1998.
+Jalan besar yang melewati Grogol?|S. Parman|Sudirman|Rasuna Said|Margonda|Menuju Slipi.
+Mal di Grogol dekat Untar?|Central Park dan Citraland|Blok M Square|Margo City|Cilandak Town Square|Mal Ciputra dulu bernama Citraland.
+=Ragunan|Kebun Binatang|106.82|-6.31|park,#22c55e
+Ragunan terkenal dengan?|Kebun binatang|Bandara|Pelabuhan|Stadion balap|Taman Margasatwa Ragunan.
+Ragunan berada di Jakarta?|Selatan|Utara|Barat|Pusat|Kecamatan Pasar Minggu.
+Pusat primata di Ragunan bernama?|Schmutzer|Wallacea|Raffles|Junghuhn|Pusat Primata Schmutzer.
+Kebun binatang Jakarta sebelum pindah ke Ragunan ada di?|Cikini|Monas|Kemayoran|Kota Tua|Lokasinya kini Taman Ismail Marzuki.
+Gelanggang olahraga sekolah atlet di Ragunan disebut?|SKO Ragunan|Pelatnas Cipayung|Istora|Kuningan Sport|Banyak atlet nasional lahir di sini.
+=Kemang|Nongkrong Malam|106.815|-6.26|cafe,#8e5bd1
+Kemang terkenal sebagai kawasan?|Kafe dan nongkrong|Industri berat|Pelabuhan|Pertanian|Banyak ekspatriat tinggal di sini.
+Kemang berada di Jakarta?|Selatan|Utara|Timur|Barat|Kecamatan Mampang Prapatan.
+Kemang juga nama buah mirip?|Mangga|Apel|Jeruk|Nanas|Mangifera kemanga.
+Jalan utama di kawasan ini?|Kemang Raya|Sabang|Braga|Pecenongan|Ramai di akhir pekan.
+Festival jalanan yang pernah rutin di kawasan ini?|Kemang Festival|Jakarta Fair|JF3|Pekan Raya Bogor|Menutup jalan utama untuk bazar.
+=Cilandak|TB Simatupang|106.80|-6.29|towers,#4aa3df
+Jalan penuh perkantoran di Cilandak?|TB Simatupang|Gajah Mada|Daan Mogot|Pramuka|Koridor bisnis Jakarta Selatan.
+Cilandak berada di Jakarta?|Selatan|Timur|Utara|Pusat|Dekat Lebak Bulus.
+Tempat hiburan terkenal di Cilandak?|Cilandak Town Square|Mangga Dua Square|Thamrin City|Season City|Sering disebut Citos.
+Pasukan TNI yang bermarkas di Cilandak?|Marinir|Paskhas|Kopassus|Kostrad|Kesatrian Marinir Cilandak.
+Stasiun MRT di sekitar kawasan ini?|Cipete Raya|Bundaran HI|Senayan|Istora|Lintas Lebak Bulus-Bundaran HI.
+=Fatmawati|Koridor MRT|106.795|-6.28|station,#d9579b
+Nama Fatmawati diambil dari?|Ibu negara pertama|Menteri pertama|Penyanyi Betawi|Arsitek kota|Penjahit bendera pusaka.
+Rumah sakit besar di kawasan ini?|RS Fatmawati|RS Sardjito|RS Kariadi|RS Soetomo|RSUP Fatmawati.
+Transportasi rel yang punya stasiun Fatmawati?|MRT Jakarta|LRT Jabodebek|KRL Bekasi|Kereta Bandara|Lintas utara-selatan.
+MRT Jakarta fase pertama beroperasi tahun?|2019|2015|2022|2024|Lebak Bulus-Bundaran HI.
+Bendera yang dijahit Fatmawati pertama dikibarkan di jalan?|Pegangsaan Timur|Medan Merdeka|Sudirman|Gajah Mada|Rumah Soekarno.
+=Tanah Abang|Grosir Tekstil|106.815|-6.19|market,#f2c230
+Tanah Abang terkenal dengan?|Grosir pakaian|Grosir ikan|Bursa saham|Kebun raya|Pasar tekstil sangat besar.
+Tanah Abang berada di Jakarta?|Pusat|Utara|Timur|Selatan|Dekat Thamrin.
+Musim paling ramai di Pasar Tanah Abang?|Menjelang Lebaran|Libur sekolah|Imlek saja|Tahun baru Masehi|Pembeli datang dari banyak daerah.
+Stasiun Tanah Abang melayani lintas menuju?|Rangkasbitung|Cikarang Utara saja|Bandung|Merak langsung|Green Line KRL.
+Pasar Tanah Abang pertama didirikan pada abad ke?|18|15|20|21|Sekitar tahun 1735.
+=Pasar Baru|Belanja Tempo Dulu|106.835|-6.165|market,#e0453a
+Pasar Baru terkenal sebagai?|Kawasan belanja tua|Pelabuhan ikan|Kawasan industri|Sirkuit|Sudah ada sejak 1820.
+Barang yang banyak dicari di Pasar Baru?|Kain dan sepatu|Mobil bekas|Ikan hias saja|Bahan tambang|Juga toko kamera.
+Gedung tua dekat Pasar Baru untuk pertunjukan?|Gedung Kesenian Jakarta|Gedung Sate|Gedung Merdeka|Sasono Budoyo|Dibangun abad ke-19.
+Masjid terbesar di dekat Pasar Baru?|Istiqlal|Al-Azhar|Sunda Kelapa|Cut Mutia|Berseberangan dengan Katedral.
+Kantor filateli bersejarah di Pasar Baru?|Kantor Pos Pasar Baru|Gedung Joang|Gedung Arsip|Museum Bahari|Kini kawasan Pos Bloc.
+=Cikini|Taman Ismail Marzuki|106.84|-6.19|arts,#8a3520
+Pusat kesenian terkenal di Cikini?|Taman Ismail Marzuki|Taman Budaya Bali|Saung Angklung|Gedung Sate|Disingkat TIM.
+Ismail Marzuki dikenal sebagai?|Komponis|Pelukis|Arsitek|Petinju|Pencipta "Rayuan Pulau Kelapa".
+Planetarium Jakarta berada di kompleks?|Taman Ismail Marzuki|Monas|GBK|Kemayoran|Di Cikini Raya.
+Stasiun KRL di kawasan ini berada di lintas?|Bogor|Tangerang|Rangkasbitung|Tanjung Priok|Stasiun Cikini.
+Pelukis yang rumahnya kini dekat rumah sakit di Cikini?|Raden Saleh|Affandi|Basuki Abdullah|S. Sudjojono|Rumahnya kini bagian RS PGI Cikini.
+=Kemayoran|Jakarta Fair|106.86|-6.155|fair,#f28c28
+Acara tahunan besar di Kemayoran?|Jakarta Fair|Sekaten|Erau|Dugderan|Digelar sekitar HUT Jakarta.
+Kemayoran dulu terkenal sebagai lokasi?|Bandara|Pelabuhan|Tambang|Kebun teh|Bandara Kemayoran ditutup 1985.
+Penyanyi Betawi kelahiran Kemayoran?|Benyamin Sueb|Iwan Fals|Didi Kempot|Ebiet G. Ade|Namanya dipakai jalan.
+Kompleks atlet Asian Games 2018 ada di?|Kemayoran|Senayan|Rawamangun|Ragunan|Wisma Atlet Kemayoran.
+Pengelola arena pameran Jakarta Fair?|JIExpo|JCC|ICE|SICC|JIExpo Kemayoran.
+=Blok M|Jajanan Viral|106.80|-6.245|cafe,#ff5a5f
+Blok M berada di kecamatan?|Kebayoran Baru|Menteng|Cakung|Cengkareng|Jakarta Selatan.
+Blok M ramai lagi karena?|Kuliner dan MRT|Tambang emas|Pantai baru|Sirkuit F1|Banyak jajanan viral.
+Kawasan bernuansa Jepang di Blok M disebut?|Little Tokyo|Little India|Little Netherland|Chinatown|Di sekitar Melawai.
+Taman populer di dekat Blok M?|Taman Martha Tiahahu|Taman Suropati|Taman Lapangan Banteng|Taman Fatahillah|Kini terintegrasi dengan MRT.
+Kebayoran Baru dirancang sebagai kota?|Satelit|Pelabuhan|Benteng|Tambang|Dirancang akhir 1940-an.
+=Tebet|Tebet Eco Park|106.85|-6.23|park,#14b8a6
+Taman kota populer di Tebet?|Tebet Eco Park|Taman Suropati|Hutan Kota GBK|Taman Menteng|Dibuka kembali 2022.
+Tebet berada di Jakarta?|Selatan|Utara|Barat|Pusat|Dekat Pancoran.
+Jembatan di Tebet Eco Park berwarna?|Jingga-merah berliku|Putih lurus|Hitam gantung|Biru terowongan|Disebut Infinity Link Bridge.
+Banyak warga Tebet awal pindahan dari proyek?|Kompleks olahraga Senayan|Waduk Jatiluhur|Bandara Soekarno-Hatta|Jalan tol Cikampek|Penggusuran untuk Asian Games 1962.
+Stasiun KRL di kawasan ini berada di lintas?|Bogor|Tangerang|Rangkasbitung|Tanjung Priok|Stasiun Tebet.
+=Senayan|Gelora Bung Karno|106.802|-6.218|stadium,#e0453a
+Stadion utama di Senayan?|Gelora Bung Karno|JIS|Patriot|Pakansari|Disingkat GBK.
+Gedung wakil rakyat di Senayan?|Gedung DPR/MPR|Gedung Sate|Istana Negara|Gedung Pancasila|Atapnya khas melengkung.
+Asian Games pertama di Jakarta digelar tahun?|1962|1955|1978|2018|GBK dibangun untuk itu.
+Bentuk atap khas stadion GBK disebut?|Temu gelang|Joglo|Limas|Kubah bawang|Atapnya mengelilingi penuh.
+Stasiun MRT bersebelahan dengan GBK?|Istora Mandiri|Cipete Raya|Haji Nawi|Lebak Bulus|Dekat Plaza Senayan juga ada stasiun Senayan.
+=Kuningan|Rasuna Said|106.83|-6.225|towers,#1f7a8c
+Jalan utama di kawasan Kuningan?|H.R. Rasuna Said|Margonda|Daan Mogot|Pramuka|Banyak kedutaan dan kantor.
+Lembaga antikorupsi yang berkantor di Kuningan?|KPK|BPK|OJK|BI|Gedung Merah Putih.
+Rasuna Said adalah pahlawan asal?|Sumatra Barat|Aceh|Maluku|Bali|Orator dan pejuang perempuan.
+Kawasan superblok terkenal di Kuningan?|Mega Kuningan|Mangga Dua|Cempaka Mas|Season City|Banyak gedung tinggi.
+Jalan layang Casablanca menghubungkan Kuningan dengan?|Tanah Abang dan Tebet|Bekasi|Bogor|Ancol|JLNT Kampung Melayu-Tanah Abang.
+=Sudirman|Dukuh Atas|106.822|-6.205|towers,#7b5ea7
+Kawasan integrasi transportasi di Sudirman?|Dukuh Atas|Harmoni|Pulo Gadung|Kalideres|Ada MRT, LRT, KRL, kereta bandara.
+Kegiatan Minggu pagi di Jalan Sudirman?|Car Free Day|Pasar Terapung|Karapan|Ganjil genap|Ramai orang lari dan bersepeda.
+Tren catwalk jalanan 2022 di Dukuh Atas?|Citayam Fashion Week|Jakarta Fashion Week|Braga Walk|Kemang Runway|Viral di TikTok.
+Pangkat Sudirman yang dikenal luas?|Panglima Besar|Laksamana Muda|Marsekal Udara|Kapitan|Panglima TNI pertama.
+Kampus di samping Jalan Sudirman dekat Semanggi?|Atma Jaya|Trisakti|UNJ|UI Depok|Kampus Semanggi.
+=SCBD|Distrik Bisnis|106.808|-6.227|towers,#8fb4d6
+SCBD singkatan dari?|Sudirman Central Business District|South City Bank District|Senayan Cyber Blok D|Sentra Cipta Bisnis Daerah|Kawasan bisnis elite.
+Lembaga bursa yang berkantor dekat SCBD?|Bursa Efek Indonesia|Bursa Berjangka Bali|Pegadaian|Bulog|Gedung BEI di Sudirman.
+Mal mewah di kawasan SCBD?|Pacific Place|Margo City|Season City|Mangga Dua|Ada di Jalan Sudirman.
+Simpang susun berbentuk daun semanggi di dekat SCBD?|Semanggi|Cawang|Tomang|Grogol|Diresmikan awal 1960-an.
+Perancang Simpang Susun Semanggi?|Ir. Sutami|Friedrich Silaban|Soedarsono|Ciputra|Menteri pekerjaan umum saat itu.
+=Pondok Indah|Hunian Elite|106.783|-6.265|mall,#c98a2c
+Pondok Indah terkenal sebagai?|Perumahan elite|Kawasan industri|Pelabuhan|Pasar ikan|Juga punya lapangan golf.
+Mal besar di Pondok Indah disingkat?|PIM|PS|MKG|GI|Pondok Indah Mall.
+Pondok Indah berada di Jakarta?|Selatan|Utara|Timur|Pusat|Kebayoran Lama.
+Olahraga yang lapangannya ikonik di Pondok Indah?|Golf|Pacuan kuda|Selancar|Ski|Pondok Indah Golf Course.
+Jalan utama yang membelah kawasan ini?|Metro Pondok Indah|Rasuna Said|Gatot Subroto|Gunung Sahari|Deretan pohon palemnya khas.
+=Thamrin|Bundaran HI|106.823|-6.193|fountain,#f4f1e8
+Bundaran terkenal di Jalan Thamrin?|Bundaran HI|Simpang Lima|Bundaran Waru|Tugu Muda|Ada patung Selamat Datang.
+Patung di Bundaran HI bernama?|Selamat Datang|Dirgantara|Pemuda Membangun|Pembebasan|Sepasang orang melambaikan tangan.
+Bundaran HI dinamai dari bangunan?|Hotel Indonesia|Hall Istora|Hutan Indonesia|Halte Induk|Hotel bintang lima pertama.
+Patung Selamat Datang dibuat untuk menyambut?|Asian Games 1962|KAA 1955|G20 2022|SEA Games 1997|Gagasan Presiden Soekarno.
+Pematung Patung Selamat Datang?|Edhi Sunarso|Nyoman Nuarta|Gregorius Sidharta|Dolorosa Sinaga|Sketsanya oleh Henk Ngantung.
+=Menteng|Monas dan Taman|106.835|-6.185|monas,#f4f1e8
+Monumen setinggi 132 meter di pusat Jakarta dekat Menteng?|Monas|Tugu Pahlawan|Tugu Muda|Jam Gadang|Puncaknya lidah api berlapis emas.
+Taman dengan banyak patung di Menteng?|Taman Suropati|Taman Fatahillah|Alun-Alun Bogor|Taman Bungkul|Dikenal dengan merpatinya.
+Presiden AS yang masa kecilnya pernah di Menteng?|Barack Obama|Joe Biden|Donald Trump|Bill Clinton|Pernah sekolah di SDN Menteng 01.
+Teks Proklamasi dirumuskan di Menteng, di rumah?|Laksamana Maeda|Ahmad Soebardjo|Bung Hatta|Sayuti Melik|Kini museum di Jalan Imam Bonjol.
+Menteng dirancang sebagai kota taman pada abad ke?|20|17|18|19|Dikembangkan tahun 1910-an.`,
+ air:[['Stasiun Bogor','🚆','Bogor'],['Terminal Pulo Gebang','🚌','Cakung'],['Pelabuhan Sunda Kelapa','⚓','Jakarta Utara'],['Bandara Halim','✈️','Jakarta Timur']],util:['Listrik Jakarta','Air PAM'],
+ near:'Naik transportasi umum. Maju ke stasiun, terminal, pelabuhan, atau bandara terdekat.',
+ swap:{'Jakarta':['Nonton konser di GBK. Maju ke Senayan.','Senayan'],'Denpasar':['Liburan singkat ke pantai. Maju ke Ancol.','Ancol'],'Pekanbaru':['Jalan sore di taman. Maju ke Tebet.','Tebet'],'Palembang':['Kulineran malam. Maju ke Blok M.','Blok M'],'Yogyakarta':['Wisuda teman di Depok. Maju ke Margonda.','Margonda'],'Manado':['Pesan makan laut. Maju ke Tanjung Priok.','Tanjung Priok'],'Labuan Bajo':['Ajak keluarga lihat satwa. Maju ke Ragunan.','Ragunan'],'Surabaya':['Rapat proyek. Maju ke Sudirman.','Sudirman'],'Mataram':['Nonton balapan. Maju ke Sentul.','Sentul'],'Medan':['Healing ke Kota Hujan. Maju ke Bogor.','Bogor'],'Banda Aceh':['Pameran gawai di BSD. Maju ke BSD City.','BSD City'],'Jayapura':['Tugas ke timur. Maju ke Cikarang.','Cikarang'],
+  'Padang':['Berburu kain. Maju ke Tanah Abang.','Tanah Abang'],'Makassar':['Foto di Fatahillah. Maju ke Kota Tua.','Kota Tua'],'Bandung':['Car free day. Maju ke Thamrin.','Thamrin'],'Semarang':['Pameran Jakarta Fair. Maju ke Kemayoran.','Kemayoran'],'Pontianak':['Nongkrong malam. Maju ke Kemang.','Kemang']},
+ easy:EXTRA.JEASY.map(l=>l.split('|')),hard:EXTRA.JHARD.map(l=>l.split('|')),jkt:bank(`1Kawasan yang viral karena "Citayam Fashion Week" 2022?|Dukuh Atas|Kota Tua|Ancol|Senayan|Anak muda catwalk di zebra cross.
+1Acara Minggu pagi di Sudirman-Thamrin tanpa kendaraan?|Car Free Day|Night Market|Jakarta Fair|Fashion Week|Ramai pelari dan pesepeda.
+1Kawasan Jakarta Selatan yang kembali jadi tempat nongkrong hits?|Blok M|Cawang|Pluit|Cililitan|Ramai kuliner dan dekat MRT.
+1Kota di Jabodetabek yang dijuluki Kota Hujan?|Bogor|Bekasi|Depok|Tangerang|Curah hujannya tinggi.
+1Tugu berpuncak lidah api emas di Jakarta?|Monas|Tugu Tani|Patung Pancoran|Patung Pemuda|Berdiri di Lapangan Merdeka.
+1Kebun binatang besar di Jakarta Selatan?|Ragunan|Taman Safari|Faunaland|Ocean Park|Ikon wisata keluarga.
+1Bandara utama Jabodetabek berada di?|Tangerang|Bekasi|Bogor|Depok|Bandara Soekarno-Hatta.
+2Moda rel Jabodebek yang mulai beroperasi Agustus 2023?|LRT Jabodebek|MRT fase 2|Monorel|Trem|Tanpa masinis.
+2Stasiun ujung selatan MRT Jakarta jalur pertama?|Lebak Bulus|Fatmawati|Blok M|Cipete Raya|Ujung utaranya Bundaran HI.
+2Stadion besar di Jakarta Utara yang disingkat JIS?|Jakarta International Stadium|Jakarta Indoor Sport|Jaya Indah Stadium|Jalan Inspeksi Sunter|Atapnya bisa dibuka tutup.
+2Universitas dengan kampus utama di Depok?|Universitas Indonesia|ITB|UGM|Unpad|Terkenal dengan jaket kuning.
+2Pusat grosir kain terkenal di Jakarta Pusat?|Tanah Abang|Glodok|Jatinegara|Cipulir|Ramai menjelang Lebaran.
+2Kawasan pecinan tertua dan ramai di Jakarta?|Glodok|Menteng|Kemang|Kuningan|Dekat Kota Tua.
+2Patung yang menunjuk ke arah pemuda melambai di Bundaran HI bernama?|Selamat Datang|Dirgantara|Pemuda Membangun|Arjuna Wijaya|Dibuat menyambut Asian Games 1962.
+3MRT Jakarta mulai beroperasi komersial tahun?|2019|2017|2021|2023|Diresmikan bulan Maret.
+3Nama sistem integrasi tarif transportasi Jakarta?|JakLingko|JakCard Ride|GoJakarta|Jakarta One Way|Menghubungkan beberapa moda.
+3Pelabuhan tua Jakarta tempat kapal pinisi bersandar?|Sunda Kelapa|Muara Baru|Marunda|Tanjung Emas|Sudah ada sejak era Pajajaran.
+3Nama Jakarta pada masa VOC?|Batavia|Jayakarta|Sunda Kelapa|Betawi|Dipakai ratusan tahun.
+3Tanggal hari jadi Jakarta?|22 Juni|17 Agustus|21 April|10 November|Diperingati tiap tahun.`),tren:bank(`1Dalam plesetan viral 2022, huruf "C" di SCBD jadi singkatan?|Citayam|Cikini|Cakung|Cibubur|Sudirman, Citayam, Bojonggede, Depok.
+1Anak Jaksel terkenal suka mencampur bahasa Indonesia dengan?|Inggris|Jepang|Korea|Arab|Which is, literally.
+1Singkatan FOMO artinya takut?|Ketinggalan tren|Kehabisan uang|Kena macet|Sendirian di rumah|Fear of missing out.
+1Istilah "war tiket" artinya?|Berebut beli tiket|Tiket perang|Tiket gratis|Jual tiket bekas|Sering terjadi saat konser.
+1Kalau lagi "mager", artinya?|Malas gerak|Makan gerobak|Main game|Marah besar|Singkatan populer anak muda.
+1Boneka bergigi runcing yang diburu sampai antre di mal?|Labubu|Furby|Barbie|Teddy|Sering jadi gantungan tas.
+1Olahraga raket berdinding kaca yang menjamur di Jakarta?|Padel|Squash|Tenis meja|Bulu tangkis|Lapangannya cepat penuh.
+1Camilan cokelat isi pistachio yang viral 2024 disebut cokelat?|Dubai|Swiss|Belgia|Turki|Isinya juga kunafa.
+2Istilah "Rojali" viral 2025 artinya?|Rombongan jarang beli|Rombongan jago lari|Roti jala lima|Rombongan jalan liburan|Ramai soal pengunjung mal.
+2Istilah "Rohana", saudaranya Rojali, artinya?|Rombongan hanya nanya|Rombongan hobi nanjak|Rombongan hanya nonton|Rombongan hemat naik angkot|Tanya-tanya tanpa beli.
+2Tarian anak di ujung perahu yang mendunia pada 2025 berasal dari lomba?|Pacu Jalur|Karapan Sapi|Sandeq Race|Dayung Naga|Dari Kuantan Singingi, Riau.
+2Istilah global untuk gaya keren si anak Pacu Jalur?|Aura farming|Glow up|Sigma walk|Main character|Santai tapi berkarisma.
+2Meme AI "Italian brainrot" bernuansa sahur ala Indonesia?|Tung Tung Tung Sahur|Bom Bom Bedug|Tok Tok Imsak|Dung Dung Takjil|Sosok kayu membawa pentungan.
+2Minuman bubuk hijau Jepang yang jadi tren kafe?|Matcha|Hojicha|Taro|Pandan|Antreannya panjang.
+1Kalimat "healing dulu" di media sosial biasanya berarti?|Liburan melepas penat|Berobat ke dokter|Tidur seharian|Kerja lembur|Dipakai untuk jalan-jalan.
+2Film animasi Indonesia yang meledak di bioskop 2025?|Jumbo|Nussa|Battle of Surabaya|Si Juki|Kisah anak bernama Don.
+3Film komedi 2024 tentang rumah hantu pasar malam?|Agak Laen|Warkop Reborn|Cek Toko Sebelah|Imperfect|Sangat laris di bioskop.`),pop:bank(`1Grup musik Inggris yang konsernya di GBK November 2023 bikin heboh?|Coldplay|Oasis|Muse|Arctic Monkeys|War tiketnya sangat ramai.
+1Grup idola asal Jakarta yang punya teater sendiri?|JKT48|SM*SH|Cherrybelle|No Na|Saudara grup AKB48 Jepang.
+1Vokalis band NOAH?|Ariel|Duta|Once|Armand|Dulu bernama Peterpan.
+1Vokalis Sheila On 7?|Duta|Ariel|Fadly|Giring|Band asal Yogyakarta.
+1Penyanyi "Hati-Hati di Jalan"?|Tulus|Afgan|Judika|Ardhito Pramono|Dirilis 2022.
+1Penyanyi lagu "Sial"?|Mahalini|Lyodra|Tiara Andini|Ziva Magnolya|Juga jebolan ajang pencarian bakat.
+1Lagu duet Rose BLACKPINK dan Bruno Mars?|APT.|Espresso|Seven|Flowers|Viral akhir 2024.
+2Penyanyi "Komang"?|Raim Laode|Sal Priadi|Pamungkas|Bernadya|Dikenal juga sebagai komika.
+2Penyanyi "Gala Bunga Matahari"?|Sal Priadi|Hindia|Kunto Aji|Nadin Amizah|Ramai dipakai di video haru.
+2Penyanyi "Satu Bulan" yang meledak 2024?|Bernadya|Idgitaf|Nadin Amizah|Salma Salsabil|Lagu tentang patah hati.
+2Penyanyi "Bertaut"?|Nadin Amizah|Raisa|Isyana Sarasvati|Yura Yunita|Lagu tentang ibu.
+2Lagu viral 2025 "Stecu" singkatan dari?|Stelan cuek|Setengah lucu|Seru tanpa cuan|Selalu ceria|Dipopulerkan Faris Adam.
+2Lagu "Tabola Bale" yang viral 2025 dibawakan?|Silet Open Up|NDX AKA|Guyon Waton|Weird Genius|Bernuansa Indonesia timur.
+2Lagu "Garam dan Madu" viral 2025 dibawakan Tenxi, Jemsii, dan?|Naykilla|Mahalini|Ghea Indrawari|Tiara Andini|Juga disebut "Sakit Dadaku".
+2Julukan Didi Kempot?|Godfather of Broken Heart|Raja Dangdut|Raja Pop|Prince of Jazz|Lagunya digemari anak muda.
+3Penyanyi "To the Bone"?|Pamungkas|Ardhito Pramono|Rendy Pandugo|Reality Club|Juga populer di luar negeri.
+3Lagu "Lathi" dibuat grup?|Weird Genius|Diskoria|RAN|HIVI!|Memadukan unsur Jawa.
+3Seniman Betawi penyanyi "Kompor Meleduk"?|Benyamin Sueb|Bing Slamet|Ateng|Mandra|Ikon budaya Betawi.`),bangsa:Q_BANGSA,
+ ll:(lon,lat)=>[(lon-106.83)*1900,-(lat+6.3)*1150],
+ isles:[
+  {c:'#e9c46a',p:[[106.69,-6.095],[106.76,-6.105],[106.81,-6.12],[106.88,-6.095],[106.96,-6.095],[106.97,-6.17],[106.93,-6.25],[106.91,-6.34],[106.85,-6.365],[106.79,-6.36],[106.76,-6.28],[106.71,-6.2],[106.69,-6.14]]},
+  {c:'#6fae5c',p:[[106.44,-6.02],[106.69,-6.095],[106.69,-6.14],[106.71,-6.2],[106.76,-6.28],[106.72,-6.37],[106.55,-6.36],[106.44,-6.2]]},
+  {c:'#8abf6a',p:[[106.96,-6.095],[107.06,-5.95],[107.22,-6.1],[107.22,-6.42],[107.02,-6.42],[106.91,-6.34],[106.93,-6.25],[106.97,-6.17]]},
+  {c:'#a8c97f',p:[[106.72,-6.37],[106.76,-6.28],[106.79,-6.36],[106.85,-6.365],[106.91,-6.34],[106.92,-6.43],[106.8,-6.45]]},
+  {c:'#4f8a4a',p:[[106.44,-6.36],[106.72,-6.37],[106.8,-6.45],[106.92,-6.43],[107.02,-6.42],[107.22,-6.42],[107.18,-6.66],[106.9,-6.74],[106.55,-6.66]]}]});
+MAPS.dunia=makeMap({id:'dunia',label:'Dunia',title:['JURAGAN','DUNIA'],around:'berkeliling dunia',stageDesc:'Kuis geografi dunia dengan hadiah dobel.',
+ names:{tren:'Tren Dunia',bangsa:'Wawasan Dunia',stage:'Panggung Kuis'},demo:['Hanoi','Manila'],loc:`=Kathmandu|Dashain|85.3|27.7|temple,#a9472c
+Kathmandu ibu kota negara?|Nepal|Bhutan|Tibet|Bangladesh|Terletak di lembah Himalaya.
+Gunung tertinggi dunia di dekat Nepal?|Everest|K2|Kilimanjaro|Fuji|Sekitar 8.849 meter.
+Bentuk bendera Nepal yang unik?|Dua segitiga|Lingkaran|Segi enam|Persegi penuh|Satu-satunya bendera nasional non-persegi panjang.
+Tokoh yang lahir di Lumbini, Nepal?|Siddhartha Gautama|Konfusius|Gandhi|Lao Tzu|Pendiri ajaran Buddha.
+Pemandu pendaki legendaris pertama ke puncak Everest bersama Hillary?|Tenzing Norgay|Ang Rita|Reinhold Messner|Kami Rita|Tahun 1953.
+=Hanoi|Tet|105.8|21.0|temple,#c0392b
+Hanoi ibu kota negara?|Vietnam|Laos|Kamboja|Myanmar|Di delta Sungai Merah.
+Sup mi khas Vietnam?|Pho|Ramen|Laksa|Tom yum|Kuah kaldu dengan bihun pipih.
+Tokoh yang fotonya ada di uang Vietnam?|Ho Chi Minh|Sukarno|Sihanouk|Mao|Mausoleumnya di Hanoi.
+Mata uang Vietnam?|Dong|Kip|Riel|Kyat|Nominalnya besar.
+Danau terkenal di pusat Hanoi?|Hoan Kiem|Tonle Sap|Inle|Toba|Artinya danau pedang yang dikembalikan.
+=Manila|Sinulog|121.0|14.6|church,#e8d9b5
+Manila ibu kota negara?|Filipina|Thailand|Malaysia|Brunei|Di Pulau Luzon.
+Kendaraan umum khas Filipina?|Jeepney|Tuk-tuk|Bajaj|Cyclo|Berawal dari jip sisa perang.
+Pahlawan nasional Filipina yang dihukum mati 1896?|Jose Rizal|Lapu-Lapu|Aguinaldo|Bonifacio|Penulis Noli Me Tangere.
+Mata uang Filipina?|Peso|Baht|Ringgit|Rupee|Warisan era Spanyol.
+Kawasan kota tua berbenteng di Manila?|Intramuros|Makati|Binondo|Malate|Dibangun Spanyol.
+=Jakarta|Jakarta Fair|106.8|-6.2|monas,#f4f1e8
+Monumen ikon Jakarta?|Monas|Menara Eiffel|Merlion|Petronas|Puncaknya lidah api emas.
+Jakarta ada di pulau?|Jawa|Sumatra|Bali|Kalimantan|Pulau terpadat di Indonesia.
+Sekretariat organisasi kawasan yang ada di Jakarta?|ASEAN|OPEC|APEC|NATO|Di Kebayoran Baru.
+Nama Jakarta di masa Belanda?|Batavia|Hollandia|Buitenzorg|Malaka|Dipakai lebih dari 300 tahun.
+Konferensi G20 yang dipimpin Indonesia digelar di Bali pada tahun?|2022|2018|2020|2024|Presidensi G20 Indonesia.
+=Bangkok|Songkran|100.5|13.75|temple,#d9a93c
+Bangkok ibu kota negara?|Thailand|Myanmar|Laos|Kamboja|Dilalui Sungai Chao Phraya.
+Festival air tahun baru Thailand?|Songkran|Holi|Loy Krathong|Tet|Digelar pertengahan April.
+Mata uang Thailand?|Baht|Dong|Kip|Peso|Bergambar raja.
+Kendaraan roda tiga khas Bangkok?|Tuk-tuk|Jeepney|Gondola|Becak kayuh|Namanya dari bunyi mesinnya.
+Nama lama Thailand?|Siam|Burma|Annam|Ceylon|Diganti tahun 1939.
+=Kuala Lumpur|Merdeka|101.7|3.14|twins,#c9ced4
+Kuala Lumpur ibu kota negara?|Malaysia|Brunei|Singapura|Thailand|Sering disingkat KL.
+Menara kembar ikon Kuala Lumpur?|Petronas|Marina Bay|Burj|Taipei 101|Tingginya sekitar 452 meter.
+Mata uang Malaysia?|Ringgit|Baht|Peso|Dong|Disingkat RM.
+Pusat pemerintahan Malaysia berada di?|Putrajaya|Johor Bahru|Ipoh|Melaka|Dibangun tahun 1990-an.
+Arti harfiah Kuala Lumpur?|Muara berlumpur|Kota emas|Bukit tinggi|Pantai putih|Di pertemuan Sungai Klang dan Gombak.
+=Mumbai|Ganesh Chaturthi|72.8|19.0|arch,#c9a96a
+Mumbai berada di negara?|India|Pakistan|Sri Lanka|Iran|Kota terpadat di India.
+Industri film India yang berpusat di Mumbai?|Bollywood|Hollywood|Nollywood|Hallyu|Gabungan Bombay dan Hollywood.
+Nama lama Mumbai?|Bombay|Calcutta|Madras|Delhi|Diganti resmi 1995.
+Monumen gerbang di tepi laut Mumbai?|Gateway of India|India Gate|Charminar|Taj Mahal|Dibangun era Inggris.
+Festival dewa berkepala gajah di Mumbai?|Ganesh Chaturthi|Diwali|Holi|Navratri|Patungnya dilarung ke laut.
+=New Delhi|Diwali|77.2|28.6|arch,#c96f4a
+New Delhi ibu kota negara?|India|Nepal|Bangladesh|Pakistan|Pusat pemerintahan.
+Festival cahaya di India?|Diwali|Holi|Songkran|Hanami|Rumah dihias lampu.
+Bangunan marmer terkenal di Agra dekat Delhi?|Taj Mahal|Angkor Wat|Alhambra|Borobudur|Makam Mumtaz Mahal.
+Mata uang India?|Rupee|Taka|Rial|Yen|Simbolnya ₹.
+Benteng merah tempat PM India berpidato tiap 15 Agustus?|Red Fort|Agra Fort|Amber Fort|Gwalior|Disebut Lal Qila.
+=Kairo|Sham el-Nessim|31.2|30.0|pyramid,#d9b878
+Kairo ibu kota negara?|Mesir|Sudan|Libya|Yordania|Kota terbesar di dunia Arab bersama sekitarnya.
+Sungai yang melewati Kairo?|Nil|Eufrat|Kongo|Tigris|Mengalir ke utara.
+Bangunan segitiga raksasa dekat Kairo?|Piramida Giza|Ziggurat Ur|Petra|Chichen Itza|Makam firaun.
+Patung berbadan singa berkepala manusia?|Sphinx|Minotaur|Anubis|Griffin|Berada di Giza.
+Universitas Islam tua di Kairo?|Al-Azhar|Al-Qarawiyyin|Zaitunah|Nizamiyah|Berdiri abad ke-10.
+=Nairobi|Madaraka Day|36.8|-1.3|savanna,#c9a96a
+Nairobi ibu kota negara?|Kenya|Tanzania|Uganda|Ethiopia|Pusat Afrika Timur.
+Hewan berleher panjang yang khas di sabana Kenya?|Jerapah|Panda|Koala|Lama|Terlihat dari taman nasional dekat kota.
+Cagar alam terkenal Kenya untuk migrasi satwa?|Maasai Mara|Kruger|Etosha|Ujung Kulon|Sambung dengan Serengeti.
+Negara Kenya dilalui garis?|Khatulistiwa|Balik utara|Balik selatan|Tanggal internasional|Sama seperti Indonesia.
+Peraih Nobel Perdamaian asal Kenya penggerak tanam pohon?|Wangari Maathai|Ellen Sirleaf|Leymah Gbowee|Desmond Tutu|Nobel 2004.
+=Cape Town|Cape Town Jazz|18.4|-33.9|mountain,#7d7468
+Cape Town berada di negara?|Afrika Selatan|Namibia|Zimbabwe|Angola|Ibu kota legislatif.
+Gunung berpuncak datar di Cape Town?|Table Mountain|Kilimanjaro|Atlas|Fuji|Namanya artinya gunung meja.
+Presiden kulit hitam pertama Afrika Selatan?|Nelson Mandela|Thabo Mbeki|Kofi Annan|Desmond Tutu|Terpilih 1994.
+Pulau tempat Mandela pernah dipenjara?|Robben Island|Alcatraz|Elba|Nusakambangan|Terlihat dari Cape Town.
+Tanjung terkenal di selatan Cape Town?|Tanjung Harapan|Tanjung Horn|Tanjung Verde|Tanjung Utara|Dilewati pelaut Eropa.
+=Marrakesh|Festival Seni Rakyat|-8.0|31.6|mosque,#b5673a
+Marrakesh berada di negara?|Maroko|Aljazair|Tunisia|Mesir|Dijuluki Kota Merah.
+Alun-alun ramai di Marrakesh?|Jemaa el-Fnaa|Tahrir|Merdeka|Naqsh-e Jahan|Penuh pedagang dan penghibur.
+Masakan Maroko dalam pot kerucut?|Tagine|Paella|Kebab|Fufu|Nama pot sekaligus masakannya.
+Pengembara terkenal asal Maroko yang pernah ke Nusantara?|Ibnu Battutah|Marco Polo|Cheng Ho|Ibnu Sina|Singgah di Samudra Pasai.
+Ibu kota Maroko sebenarnya?|Rabat|Casablanca|Fez|Tangier|Bukan Marrakesh.
+=Lima|Inti Raymi|-77.0|-12.0|temple,#c9a96a
+Lima ibu kota negara?|Peru|Chili|Bolivia|Ekuador|Di tepi Samudra Pasifik.
+Kota Inka di pegunungan Peru?|Machu Picchu|Tikal|Petra|Teotihuacan|Dibangun abad ke-15.
+Hewan berbulu khas pegunungan Andes?|Llama|Kanguru|Yak|Unta|Dipakai mengangkut barang.
+Hidangan ikan mentah berbumbu jeruk khas Peru?|Ceviche|Sushi|Gohu|Poke|Jadi kebanggaan nasional.
+Garis raksasa di gurun Peru?|Garis Nazca|Garis Wallace|Garis Maginot|Stonehenge|Terlihat jelas dari udara.
+=Buenos Aires|Festival Tango|-58.4|-34.6|obelisk,#f4f1e8
+Buenos Aires ibu kota negara?|Argentina|Uruguay|Paraguay|Chili|Di muara Rio de la Plata.
+Tarian terkenal asal Buenos Aires?|Tango|Samba|Salsa|Flamenco|Lahir di kawasan pelabuhan.
+Kapten Argentina juara Piala Dunia 2022?|Lionel Messi|Diego Maradona|Di Maria|Lautaro|Final di Qatar.
+Monumen tinggi runcing di pusat kota?|Obelisco|Monas|Big Ben|CN Tower|Dibangun 1936.
+Stadion berjuluk La Bombonera milik klub?|Boca Juniors|River Plate|Santos|Penarol|Bentuknya seperti kotak cokelat.
+=Rio de Janeiro|Karnaval Rio|-43.2|-22.9|statue,#f4f1e8
+Rio de Janeiro berada di negara?|Brasil|Argentina|Kolombia|Portugal|Dulu pernah jadi ibu kota.
+Patung raksasa di puncak bukit Rio?|Kristus Penebus|Liberty|Spring Temple|Merlion|Berada di Corcovado.
+Tarian utama Karnaval Rio?|Samba|Tango|Waltz|Rumba|Sekolah samba berlomba.
+Ibu kota Brasil saat ini?|Brasilia|Sao Paulo|Rio|Salvador|Pindah tahun 1960.
+Pantai terkenal berbentuk bulan sabit di Rio?|Copacabana|Bondi|Waikiki|Kuta|Ramai saat tahun baru.
+=Mexico City|Hari Orang Mati|-99.1|19.4|pyramid,#b5653a
+Mexico City ibu kota negara?|Meksiko|Guatemala|Kuba|Panama|Kota besar di dataran tinggi.
+Makanan lipat dari tortilla khas Meksiko?|Taco|Pizza|Gyoza|Crepe|Isinya beragam.
+Peradaban yang ibu kotanya dulu di sini?|Aztec|Inka|Romawi|Sumeria|Kotanya bernama Tenochtitlan.
+Pelukis wanita terkenal Meksiko dengan potret diri?|Frida Kahlo|Georgia O'Keeffe|Yayoi Kusama|Artemisia|Rumah birunya jadi museum.
+Tanaman asal pembuat cokelat yang dipakai bangsa Maya dan Aztec?|Kakao|Kopi|Teh|Tebu|Dulu juga jadi alat tukar.
+=Havana|Karnaval Havana|-82.4|23.1|oldtown,#f2c9a0
+Havana ibu kota negara?|Kuba|Jamaika|Haiti|Dominika|Negara pulau di Karibia.
+Kendaraan yang jadi ikon jalanan Havana?|Mobil klasik|Trem gantung|Becak|Gondola|Buatan 1950-an.
+Selain cerutu, komoditas terkenal dari Kuba?|Gula|Salju|Gandum|Timah|Kebun tebu luas.
+Pemimpin revolusi Kuba 1959?|Fidel Castro|Simon Bolivar|Hugo Chavez|Juan Peron|Berkuasa puluhan tahun.
+Sastrawan AS yang lama tinggal dekat Havana?|Ernest Hemingway|Mark Twain|John Steinbeck|Jack London|Menulis The Old Man and the Sea di sana.
+=Toronto|Caribana|-79.4|43.7|needle,#e0453a
+Toronto berada di negara?|Kanada|Amerika Serikat|Inggris|Australia|Kota terbesar Kanada.
+Menara ikon Toronto?|CN Tower|Space Needle|Sky Tower|Tokyo Tower|Sekitar 553 meter.
+Daun di bendera Kanada?|Maple|Ek|Zaitun|Palem|Sirupnya terkenal.
+Ibu kota Kanada sebenarnya?|Ottawa|Toronto|Vancouver|Montreal|Bukan Toronto.
+Air terjun besar dekat Toronto di perbatasan AS?|Niagara|Victoria|Iguazu|Angel|Bisa ditempuh sekitar dua jam.
+=Athena|Festival Athena|23.7|38.0|columns,#f4f1e8
+Athena ibu kota negara?|Yunani|Italia|Turki|Siprus|Kota sangat tua.
+Kuil bertiang di atas Akropolis?|Parthenon|Pantheon|Colosseum|Karnak|Dipersembahkan untuk Athena.
+Ajang olahraga yang berasal dari Yunani kuno?|Olimpiade|Piala Dunia|Tour de France|Wimbledon|Versi modern pertama 1896.
+Guru dari Plato?|Socrates|Aristoteles|Homer|Archimedes|Tidak meninggalkan tulisan sendiri.
+Lomba lari 42 km terinspirasi dari kota dekat Athena?|Marathon|Sparta|Delphi|Korintus|Kisah pembawa pesan.
+=Istanbul|Festival Tulip|29.0|41.0|mosque,#8fa8c0
+Istanbul berada di negara?|Turki|Yunani|Bulgaria|Iran|Kota terbesar di Turki.
+Selat yang membelah Istanbul?|Bosporus|Gibraltar|Hormuz|Malaka|Memisahkan Eropa dan Asia.
+Ibu kota Turki sebenarnya?|Ankara|Istanbul|Izmir|Bursa|Sejak 1923.
+Nama lama Istanbul?|Konstantinopel|Antiokhia|Persepolis|Kartago|Direbut Ottoman 1453.
+Penakluk Konstantinopel?|Muhammad Al-Fatih|Salahuddin|Sulaiman|Harun Ar-Rasyid|Sultan Mehmed II.
+=Moskow|Maslenitsa|37.6|55.7|onion,#c0392b
+Moskow ibu kota negara?|Rusia|Ukraina|Polandia|Belarus|Negara terluas di dunia.
+Kompleks benteng pusat pemerintahan?|Kremlin|Versailles|Alhambra|Windsor|Di tepi Lapangan Merah.
+Boneka kayu bersusun khas Rusia?|Matryoshka|Daruma|Wayang golek|Kokeshi|Ukurannya makin kecil.
+Manusia pertama di luar angkasa asal Rusia?|Yuri Gagarin|Neil Armstrong|Valentina|Alexei Leonov|Tahun 1961.
+Stasiun bawah tanah Moskow terkenal karena?|Interior mewah|Tanpa eskalator|Di atas laut|Terbuat dari es|Seperti istana.
+=Madrid|San Isidro|-3.7|40.4|palace,#e8d9b5
+Madrid ibu kota negara?|Spanyol|Portugal|Italia|Meksiko|Di tengah semenanjung.
+Masakan nasi dengan safron khas Spanyol?|Paella|Risotto|Biryani|Pilaf|Asalnya Valencia.
+Klub bola berjuluk Los Blancos?|Real Madrid|Atletico|Barcelona|Sevilla|Kandangnya Bernabeu.
+Tarian berirama tepuk dan hentakan asal Spanyol?|Flamenco|Tango|Polka|Samba|Dari Andalusia.
+Museum besar Madrid berisi lukisan Velazquez?|Prado|Louvre|Uffizi|Hermitage|Dibuka 1819.
+=Roma|Natale di Roma|12.5|41.9|colosseum,#d9b98c
+Roma ibu kota negara?|Italia|Yunani|Spanyol|Prancis|Dijuluki Kota Abadi.
+Amfiteater kuno ikon Roma?|Colosseum|Parthenon|Pantheon Paris|Alhambra|Tempat gladiator bertarung.
+Negara kecil di dalam kota Roma?|Vatikan|San Marino|Monako|Andorra|Negara terkecil di dunia.
+Air mancur tempat orang melempar koin?|Trevi|Navona|Versailles|Swarovski|Konon agar kembali ke Roma.
+Bulan Juli dinamai dari tokoh Romawi?|Julius Caesar|Augustus|Nero|Hadrian|Agustus dari Augustus.
+=Berlin|Berlinale|13.4|52.5|gate,#d8c9a0
+Berlin ibu kota negara?|Jerman|Austria|Belanda|Swiss|Kota terbesar Jerman.
+Tembok yang dulu membelah Berlin runtuh tahun?|1989|1979|1995|2001|Jerman bersatu setahun kemudian.
+Gerbang bertiang ikon Berlin?|Brandenburg|Arc de Triomphe|Gateway|Porta Nigra|Ada patung kereta kuda.
+Merek mobil berikut yang berasal dari Jerman?|BMW|Toyota|Fiat|Volvo|Singkatan Bayerische Motoren Werke.
+Ilmuwan relativitas yang pernah mengajar di Berlin?|Albert Einstein|Isaac Newton|Niels Bohr|Marie Curie|Nobel Fisika 1921.
+=Amsterdam|Kings Day|4.9|52.4|windmill,#c96f4a
+Amsterdam ibu kota negara?|Belanda|Belgia|Denmark|Jerman|Pemerintahannya di Den Haag.
+Amsterdam terkenal dengan?|Kanal dan sepeda|Gurun|Piramida|Gunung api|Sepedanya sangat banyak.
+Bunga ikon Belanda?|Tulip|Sakura|Lotus|Anggrek|Musim semi ramai wisatawan.
+Pelukis "The Starry Night" asal Belanda?|Van Gogh|Rembrandt|Vermeer|Picasso|Museumnya ada di Amsterdam.
+Gadis penulis buku harian yang bersembunyi di Amsterdam?|Anne Frank|Helen Keller|Malala|Joan of Arc|Rumahnya kini museum.
+=Beijing|Imlek|116.4|39.9|pagoda,#c0392b
+Beijing ibu kota negara?|Tiongkok|Jepang|Korea|Mongolia|Pusat pemerintahan.
+Bangunan pertahanan sangat panjang di Tiongkok?|Tembok Besar|Tembok Berlin|Limes|Tembok Ratapan|Dekat Beijing ada bagian Badaling.
+Kompleks istana kaisar di Beijing?|Kota Terlarang|Potala|Istana Musim Dingin|Versailles|Dulu tertutup bagi rakyat.
+Hewan hitam putih ikon Tiongkok?|Panda|Beruang kutub|Zebra|Pinguin|Makan bambu.
+Beijing jadi kota pertama yang menggelar Olimpiade musim panas dan?|Musim dingin|Paragames kuda|Piala Dunia|Asian Beach|2008 dan 2022.
+=Shanghai|Festival Lampion|121.5|31.2|pearl,#d9579b
+Shanghai berada di negara?|Tiongkok|Taiwan|Vietnam|Jepang|Kota pelabuhan besar.
+Menara bola-bola ikon Shanghai?|Oriental Pearl|Canton Tower|Tokyo Skytree|N Seoul|Di kawasan Pudong.
+Mata uang Tiongkok?|Yuan|Yen|Won|Baht|Disebut juga renminbi.
+Sungai yang membelah Shanghai?|Huangpu|Mekong|Gangga|Han|Bermuara ke Yangtze.
+Kawasan tepi sungai bergaya Eropa di Shanghai?|The Bund|Ginza|Myeongdong|Soho|Berhadapan dengan Pudong.
+=Seoul|Chuseok|127.0|37.6|hanok,#2e6b45
+Seoul ibu kota negara?|Korea Selatan|Korea Utara|Jepang|Tiongkok|Kota padat dan modern.
+Sayur fermentasi khas Korea?|Kimchi|Acar Hokkaido|Sauerkraut|Asinan|Disajikan hampir tiap makan.
+Huruf yang dipakai bahasa Korea?|Hangeul|Kanji|Hiragana|Thai|Diciptakan abad ke-15.
+Sungai besar yang membelah Seoul?|Han|Yalu|Nakdong|Sumida|Tepinya ramai untuk piknik.
+Raja yang memprakarsai Hangeul?|Sejong|Taejo|Gojong|Sukjong|Wajahnya ada di uang 10.000 won.
+=Hong Kong|Perahu Naga|114.2|22.3|towers,#1f7a8c
+Makanan kecil kukus khas Hong Kong?|Dimsum|Sushi|Tapas|Kimbap|Dinikmati bersama teh.
+Negara Eropa yang dulu memerintah Hong Kong?|Inggris|Portugal|Prancis|Belanda|Diserahkan 1997.
+Tempat tertinggi favorit melihat kota?|Victoria Peak|Table Mountain|Namsan|Fuji|Naik Peak Tram.
+Kota tetangga Hong Kong bekas koloni Portugis?|Makau|Guangzhou|Shenzhen|Xiamen|Terkenal dengan egg tart.
+Bintang laga yang patungnya ada di tepi pelabuhan?|Bruce Lee|Jackie Chan|Jet Li|Donnie Yen|Di Avenue of Stars.
+=Sydney|Vivid Sydney|151.2|-33.9|opera,#f4f1e8
+Sydney berada di negara?|Australia|Selandia Baru|Kanada|Inggris|Kota terbesar Australia.
+Gedung beratap seperti layar di Sydney?|Opera House|Burj Al Arab|Louvre|Lotus Temple|Dibuka 1973.
+Ibu kota Australia sebenarnya?|Canberra|Sydney|Melbourne|Perth|Bukan Sydney.
+Hewan berkantong khas Australia?|Kanguru|Jerapah|Panda|Rusa kutub|Ada di lambang negara.
+Arsitek Sydney Opera House asal?|Denmark|Italia|Jepang|Brasil|Jorn Utzon.
+=Dubai|Dubai Shopping Festival|55.3|25.2|burj,#c9ced4
+Dubai berada di negara?|Uni Emirat Arab|Qatar|Arab Saudi|Oman|Salah satu dari tujuh emirat.
+Gedung tertinggi dunia di Dubai?|Burj Khalifa|Shanghai Tower|Petronas|Merdeka 118|Sekitar 828 meter.
+Ibu kota Uni Emirat Arab?|Abu Dhabi|Dubai|Sharjah|Doha|Bukan Dubai.
+Pulau buatan di Dubai berbentuk?|Pohon palem|Bintang|Ikan|Bulan|Palm Jumeirah.
+Mata uang UEA?|Dirham|Riyal|Dinar|Lira|Disingkat AED.
+=Singapura|National Day|103.8|1.3|merlion,#f4f1e8
+Patung ikon Singapura?|Merlion|Sphinx|Little Mermaid|Garuda|Kepala singa berbadan ikan.
+Bandara terkenal dengan air terjun dalam gedung?|Changi|Incheon|Haneda|Hamad|Ada Jewel Changi.
+Arti nama Singapura?|Kota singa|Kota ikan|Pulau emas|Muara lumpur|Dari bahasa Sanskerta.
+Hiasan taman raksasa berbentuk pohon di Singapura?|Supertree|Skytree|Baobab City|Tree of Life|Ada di Gardens by the Bay.
+Tahun Singapura menjadi negara merdeka?|1965|1945|1957|1984|Berpisah dari Malaysia.
+=Los Angeles|Oscar|-118.2|34.1|hills,#8a9a5a
+Los Angeles berada di negara bagian?|California|Texas|Florida|Nevada|Pantai barat AS.
+Kawasan industri film di Los Angeles?|Hollywood|Broadway|Bollywood|Silicon Valley|Ada tulisan besar di bukit.
+Penghargaan film yang digelar di kota ini?|Oscar|Palme d'Or|Golden Bear|Citra|Academy Awards.
+Pantai dengan dermaga berbianglala?|Santa Monica|Copacabana|Bondi|Waikiki|Ujung Route 66.
+Tahun Los Angeles dijadwalkan menggelar Olimpiade lagi?|2028|2026|2030|2036|Setelah 1932 dan 1984.
+=Paris|Bastille Day|2.35|48.85|eiffel,#8a6a4a
+Paris ibu kota negara?|Prancis|Belgia|Swiss|Italia|Dijuluki Kota Cahaya.
+Menara besi ikon Paris?|Eiffel|Pisa|CN Tower|Big Ben|Selesai 1889.
+Museum tempat lukisan Mona Lisa?|Louvre|Prado|Orsay|British Museum|Piramida kaca di halamannya.
+Sungai yang melewati Paris?|Seine|Thames|Rhine|Danube|Dipakai saat pembukaan Olimpiade 2024.
+Katedral Paris yang dibuka lagi 2024 setelah kebakaran?|Notre-Dame|Sacre-Coeur|Reims|Chartres|Terbakar 2019.
+=Tokyo|Hanami|139.7|35.7|torii,#d6362b
+Tokyo ibu kota negara?|Jepang|Korea|Tiongkok|Taiwan|Wilayah kota sangat padat.
+Bunga yang dirayakan saat Hanami?|Sakura|Tulip|Teratai|Mawar|Mekar di musim semi.
+Kereta cepat Jepang?|Shinkansen|TGV|Whoosh|ICE|Beroperasi sejak 1964.
+Nama lama Tokyo?|Edo|Kyoto|Nara|Osaka|Ganti nama 1868.
+Penyeberangan ramai di Tokyo?|Shibuya|Ginza|Akihabara|Ueno|Ratusan orang menyeberang serentak.
+=Zurich|Sechselauten|8.5|47.4|alps,#6e7780
+Zurich berada di negara?|Swiss|Austria|Jerman|Liechtenstein|Kota terbesar Swiss.
+Makanan Swiss dari keju leleh?|Fondue|Ratatouille|Goulash|Pierogi|Dimakan dengan roti.
+Pegunungan terkenal di Swiss?|Alpen|Andes|Himalaya|Atlas|Surga ski.
+Ibu kota de facto Swiss?|Bern|Zurich|Jenewa|Basel|Disebut kota federal.
+Mata uang Swiss?|Franc|Euro|Krona|Pound|Kode CHF.
+=London|Notting Hill Carnival|-0.12|51.5|bigben,#c9a96a
+London ibu kota negara?|Inggris|Irlandia|Skotlandia|Wales|Juga ibu kota Britania Raya.
+Menara jam ikon London?|Big Ben|Eiffel|Jam Gadang|Zytglogge|Nama resminya Elizabeth Tower.
+Sungai yang melewati London?|Thames|Seine|Tiber|Elbe|Ada Tower Bridge.
+Raja Inggris yang dimahkotai 2023?|Charles III|William V|George VII|Edward IX|Setelah Ratu Elizabeth II wafat.
+Kereta bawah tanah London disebut?|The Tube|Metro|U-Bahn|Subway Line|Tertua di dunia.
+=New York|Parade Thanksgiving|-74.0|40.7|liberty,#5fb3a1
+New York berada di negara?|Amerika Serikat|Kanada|Inggris|Australia|Kota terbesar AS.
+Patung hadiah Prancis di New York?|Liberty|Kristus Penebus|David|Merlion|Memegang obor.
+Julukan New York?|The Big Apple|City of Angels|Windy City|Sin City|Populer sejak 1970-an.
+Markas besar organisasi dunia di New York?|PBB|WHO|UNESCO|WTO|Di tepi East River.
+Kawasan bursa saham di New York?|Wall Street|Fleet Street|Downing Street|Orchard Road|Di Manhattan.`,
+ air:[['Bandara Suvarnabhumi','✈️','Bangkok'],['Pelabuhan Rotterdam','⚓','Belanda'],['Bandara Hamad','✈️','Doha'],['Pelabuhan Santos','⚓','Brasil']],util:['Listrik Dunia','Air Bersih'],
+ near:'Kejar jadwal. Maju ke bandara atau pelabuhan terdekat.',
+ swap:{'Jakarta':['Nonton konser. Maju ke Seoul.','Seoul'],'Denpasar':['Liburan dadakan. Maju ke Sydney.','Sydney'],'Pekanbaru':['Nonton karnaval. Maju ke Rio de Janeiro.','Rio de Janeiro'],'Palembang':['Wisata kuliner. Maju ke Bangkok.','Bangkok'],'Yogyakarta':['Wisuda teman. Maju ke London.','London'],'Manado':['Lihat sakura. Maju ke Tokyo.','Tokyo'],'Labuan Bajo':['Safari satwa. Maju ke Nairobi.','Nairobi'],'Surabaya':['Proyek kantor. Maju ke Dubai.','Dubai'],'Mataram':['Nonton balapan malam. Maju ke Singapura.','Singapura'],'Medan':['Mudik mendadak. Maju ke Jakarta.','Jakarta'],'Banda Aceh':['Umroh plus wisata. Maju ke Istanbul.','Istanbul'],'Jayapura':['Tugas ke barat jauh. Maju ke New York.','New York'],
+  'Padang':['Pameran dagang. Maju ke Shanghai.','Shanghai'],'Makassar':['Lihat piramida. Maju ke Kairo.','Kairo'],'Bandung':['Konferensi. Maju ke Berlin.','Berlin'],'Semarang':['Pekan mode. Maju ke Paris.','Paris'],'Pontianak':['Belanja akhir pekan. Maju ke Hong Kong.','Hong Kong']},
+ easy:EXTRA.WEASY.map(l=>l.split('|')),hard:EXTRA.WHARD.map(l=>l.split('|')),tren:bank(EXTRA.WTREN.join('\n')),bangsa:bank(EXTRA.WWAWASAN.join('\n')),
+ ll:(lon,lat)=>[lon*6.2,-(lat-12)*6.4],
+ isles:[
+  [[-168,66],[-140,70],[-95,70],[-60,55],[-65,45],[-80,32],[-81,25],[-97,26],[-97,16],[-83,9],[-105,20],[-117,32],[-125,48],[-165,55]],
+  [[-80,9],[-60,10],[-35,-6],[-40,-22],[-58,-35],[-68,-52],[-74,-45],[-71,-18],[-81,-5]],
+  [[-10,36],[-9,43],[-2,48],[8,55],[10,64],[28,70],[40,66],[40,46],[28,41],[23,37],[12,44],[3,43]],
+  [[-6,50],[2,52],[-2,58],[-7,57]],
+  [[-17,15],[-10,32],[10,37],[32,31],[43,11],[51,11],[40,-12],[33,-27],[18,-35],[12,-17],[9,4],[-8,4]],
+  [[40,46],[40,66],[70,73],[140,72],[178,66],[160,60],[142,54],[130,42],[122,31],[108,20],[100,8],[95,17],[88,22],[78,8],[68,24],[57,25],[55,17],[43,13],[35,30],[28,41]],
+  [[131,32],[136,35],[141,36],[142,44],[139,39]],
+  [[95,5],[106,-6],[115,-8],[126,-8],[141,-2],[141,-9],[132,-3],[119,1],[109,1]],
+  [[114,-22],[130,-12],[143,-11],[153,-28],[146,-39],[132,-32],[115,-34]]].map((p,i)=>({p,c:['#e0a458','#6fae5c','#8a7bc8','#8a7bc8','#e9c46a','#d98c8c','#d98c8c','#4fa877','#c97f4f'][i]}))});
+// pindah versi: isi papan diganti di tempat supaya mesin, bot, dan room tetap sama
+let MAP=BASE_MAP;
+function setMap(id){const m=MAPS[id]||BASE_MAP;MAP=m;m.tiles.forEach((t,i)=>{BOARD[i]={...t};});return m;}
+
 // ANIMASI: kartu, pembayaran, garasi kendaraan, tutorial
-const FXMS={card:4800,banner:1900,veh:2400,pay:1300,answer:2900};
+const FXMS={rent:2400,card:4800,banner:1900,veh:2400,pay:1300,answer:2900};
 let wasBusy=false,fxTimers=[];
 const later=(f,ms)=>fxTimers.push(setTimeout(f,ms));
 const isBusy=()=>!!anim||animQ.length>0||diceUntil>Date.now()||fxQ.length>0||fxUntil>Date.now();
@@ -1217,6 +1928,8 @@ function clearFx(){fxTimers.forEach(clearTimeout);fxTimers=[];$('fx').innerHTML=
 function el(html,parent=$('fx')){const d=document.createElement('div');d.innerHTML=html;const e=d.firstElementChild;parent.appendChild(e);return e;}
 function confetti(box){for(let i=0;i<36;i++){const c=el(`<i class="conf" style="left:${Math.random()*100}%;background:${COLORS[i%6]};animation-delay:${Math.random()*.4}s"></i>`,box);later(()=>c.remove(),2400);}}
 function veil(html,ms){const v=el(`<div class="veil">${html}</div>`);v.onclick=()=>v.remove();later(()=>v.remove(),ms);return v;}
+function rentFx(e){const t=BOARD[e.tile],why=e.h==3?'🏨 Hotel':e.h?'🏠'.repeat(e.h)+' '+e.h+' rumah':e.full?'Grup lengkap, sewa dobel':t.type=='city'?'Tanah kosong':t.name;
+ veil(`<div class="banner"><i>💸</i>Bayar sewa ${e.amt}<small>${esc(G.players[e.p].name)} → ${esc(G.players[e.to].name)}</small><small>${esc(t.name)} · ${why}${e.fest?' · 🎉 festival x2':''}</small></div>`,FXMS.rent);sfx('coins');}
 function cardFx(e){
  const k=e.kind=='chance'?'#f28c28':'#2f7fe0',name=e.kind=='chance'?'Kesempatan':'Dana Umum';
  const v=veil(`<div class="ray"></div><h2>${name}</h2><p>${esc(G.players[e.p].name)} memilih kartu ${e.k+1}</p><div class="trio" style="--k:${k}">${e.texts.map((t,i)=>`<div class="rv${i==e.k?' sel':''}" style="animation-delay:${i==e.k?.2:1.1}s"><span>${esc(t)}</span></div>`).join('')}</div>`,FXMS.card);
@@ -1254,8 +1967,8 @@ function renderStage(busy){
   VEH.slice(1).map((x,k)=>{const lv=k+1,st=lv<=P.veh?'own':lv==P.veh+1?'next':'lock';return `<div class="vc ${st}"><img alt="${x.name}" src="${thumb(lv,P.color)}"><b>${x.icon} ${x.name}</b>${dice(x.faces)}<div>${st=='own'?'✅ sudah punya':st=='next'?'Harga <b>'+c+'</b>':'🔒 '+x.cost}</div></div>`;}).join('')+'</div>'+
   (mine?btn(P.cash>=c?`Beli ${VEH[P.veh+1].name} (${c})`:`Uang kurang (butuh ${c})`,{type:'vehUp'},'go big',P.cash<c)+btn('Tidak beli, lanjut',{type:'vehNo'},'big'):'');}
 function playFx(e){
- if(e.type=='card')cardFx(e);else if(e.type=='answer')answerFx(e);
- else if(e.type=='banner'){sfx({'🚔':'siren','💥':'sad','🎉':'fanfare','🔨':'gavel'}[e.icon]||'tada');const v=veil(`<div class="banner"><i>${e.icon}</i>${esc(e.title)}<small>${esc(e.sub||'')}</small></div>`,FXMS.banner);if(e.icon!='🚔'&&e.icon!='💥')confetti(v);}
+ if(e.type=='rent')rentFx(e);else if(e.type=='card')cardFx(e);else if(e.type=='answer')answerFx(e);
+ else if(e.type=='banner'){sfx({'🚔':'siren','💥':'sad','🎉':'fanfare','🔨':'gavel','🏠':'kaching','🏨':'fanfare'}[e.icon]||'tada');const v=veil(`<div class="banner"><i>${e.icon}</i>${esc(e.title)}<small>${esc(e.sub||'')}</small></div>`,FXMS.banner);if(e.icon!='🚔'&&e.icon!='💥')confetti(v);}
  else if(e.type=='veh'){const P=G.players[e.p];sfx(e.level?'horn':'sad');const v=veil(e.level?`<div class="banner">${esc(P.name)} memilih<img class="vbig" src="${thumb(e.level,P.color)}" alt="">${VEH[e.level].icon} ${VEH[e.level].name}!</div>`:`<div class="banner"><i>🙅</i>${esc(P.name)}<small>tidak beli kendaraan kali ini</small></div>`,FXMS.veh);if(e.level)confetti(v);}}
 setInterval(()=>{
  if(!G)return;const now=Date.now();if(fxUntil>now||diceUntil>now||anim)return;
@@ -1268,7 +1981,7 @@ setInterval(()=>{
 let seenTips={},tipKey='';
 const TIPS={roll:'Tekan Kocok dadu, lalu STOP. Kamu maju sesuai jumlah dadu.',buy:'Beli langsung, atau jawab 3 soal dulu untuk diskon sampai 25%.',
  pick:'Enam kartu tertutup. Pilih satu, untung-untungan.',auction:'Lelang dibuka 60% harga. Naikkan 1, 2, atau 5. Penawar tertinggi menang.',vehicle:'Lewat START dapat 200. Kendaraan memberi 1 dadu tambahan.',quiz:'Makin susah soalnya, makin besar hadiahnya.',
- end:'Tekan Selesai giliran. Tombol 💼 untuk lihat aset dan bangun rumah, 🗺️ untuk lihat seluruh peta.',bonus:'Angka dadu kendaraan boleh dipakai atau tidak. Lihat dulu tujuannya.',debt:'Uang kurang. Jual aset untuk menutupnya.'};
+ end:'Giliran selesai otomatis. Tombol 💼 untuk lihat aset dan bangun rumah, 🗺️ untuk lihat seluruh peta.',bonus:'Angka dadu kendaraan boleh dipakai atau tidak. Lihat dulu tujuannya.',debt:'Uang kurang. Jual aset untuk menutupnya.'};
 function coach(busy){
  const t=$('tip');if(mode!='try'||!G||busy||G.turn!==0&&G.phase!='auction'){t.className='';return;}
  const k=G.phase;if(!TIPS[k]){t.className='';return;}
@@ -1282,20 +1995,20 @@ function jump(seat,tile){const P=G.players[seat],n=Math.min(4,tile);G.turn=seat;
 const cityAt=n=>BOARD.findIndex(t=>t.name==n);
 const answerRight=()=>act(G,G.turn,{type:'answer',choice:G._.ans});
 const DEMO=[
- ['Selamat datang! Kamu juragan yang berkeliling Nusantara. Semua mulai dengan uang 50.',()=>{}],
+ ['Selamat datang! Kamu juragan yang keliling kota. Semua mulai dengan uang 50.',()=>{}],
  ['Putaran pertama pakai 6 dadu dan belum bisa beli apa-apa.',()=>{G.turn=0;G.phase='roll';G.dice=[1,2,null,1,1,1,1];G.rn++;walk(G,7);}],
  ['Lewat START dapat 200, lalu mampir ke garasi. Kendaraan memberi dadu tambahan.',()=>{G.turn=0;G.phase='roll';G.players[0].pos=N-4;G.dice=[2,3,null];G.rn++;walk(G,5);}],
  ['Kamu memilih sepeda. Semua pemain melihat pilihanmu.',()=>{if(G.phase!='vehicle'){G.turn=0;G.phase='vehicle';G.pend=0;}act(G,0,{type:'vehUp'});}],
- ['Berhenti di kota kosong: beli langsung, atau jawab 3 soal tentang daerahnya.',()=>jump(0,cityAt('Medan'))],
+ ['Berhenti di kota kosong: beli langsung, atau jawab 3 soal tentang daerahnya.',()=>jump(0,cityAt(MAP.demo[0]))],
  ['Contoh soal diskon. Makin susah, diskonnya makin besar.',()=>{act(G,0,{type:'discQuiz'});}],
  ['Jawab benar tiga kali, harga turun 25%.',()=>{while(G.phase=='quiz')answerRight();}],
  ['Dibeli lebih murah! Kota itu sekarang berbendera warnamu.',()=>{act(G,0,{type:'buy'});}],
- ['Pemain lain berhenti di kotamu? Dia bayar sewa.',()=>{G.players[1].lap=1;jump(1,cityAt('Medan'));}],
+ ['Pemain lain berhenti di kotamu? Dia bayar sewa.',()=>{G.players[1].lap=1;jump(1,cityAt(MAP.demo[0]));}],
  ['Kesempatan dan Dana Umum: kamu pilih 1 dari 6 kartu.',()=>{G.players[0].lap=1;jump(0,BOARD.findIndex((t,i)=>t.type=='fund'&&i>6));}],
  ['Kartu lain ikut dibuka, biar tahu apa yang kamu lewatkan.',()=>{if(G.phase=='pick')act(G,G.turn,{type:'pick',k:1});}],
- ['Kalau tidak dibeli, kota dilelang mulai 60% harga. Yang menolak beli tidak boleh ikut.',()=>{G.players[1].cash=250;G.players[2].lap=1;G.players[2].cash=250;G.players[0].cash=Math.max(G.players[0].cash,200);jump(0,cityAt('Padang'));if(G.phase=='buy')act(G,0,{type:'skip'});}],
+ ['Kalau tidak dibeli, kota dilelang mulai 60% harga. Yang menolak beli tidak boleh ikut.',()=>{G.players[1].cash=250;G.players[2].lap=1;G.players[2].cash=250;G.players[0].cash=Math.max(G.players[0].cash,200);jump(0,cityAt(MAP.demo[1]));if(G.phase=='buy')act(G,0,{type:'skip'});}],
  ['Penawaran naik 1, 2, atau 5 sampai yang lain mundur.',()=>{act(G,1,{type:'bid',inc:0});act(G,2,{type:'bid',inc:5});act(G,1,{type:'bid',inc:2});act(G,2,{type:'pass'});if(G.phase=='auction')endAuction(G);G.seq++;}],
- ['Ada juga kuis Tren Indonesia dan Wawasan Kebangsaan.',()=>jump(0,BOARD.findIndex(t=>t.sub=='tren'))],
+ ['Ada juga kuis tren dan kuis wawasan.',()=>jump(0,BOARD.findIndex(t=>t.sub=='tren'))],
  ['Menang kalau lawan bangkrut, atau paling kaya saat waktu habis. Siap? Coba main dipandu!',()=>{G.phase='end';G.quiz=null;}],
 ];
 const demoPanel=()=>`<p class="say">${DEMO[demoI][0]}</p>${G.phase=='quiz'?`<p class="q">${esc(G.quiz.q)}</p><p class="w">${G.quiz.opts.map(esc).join(' · ')}</p>`:''}<p class="w">${demoI+1} / ${DEMO.length}</p>`+(demoI<DEMO.length-1?btn('Lanjut ▶',{type:'demoNext'},'go big'):btn('Selesai',{type:'menu'},'go big'));
@@ -1333,7 +2046,7 @@ function render(){
  else if(G.phase=='auction'){const a=G.auction,t=BOARD[a.tile];title=`🔨 Lelang ${t.name} (harga ${t.price})`;
   h=`<p class="bidnow">${a.bid}</p><p>${a.high!=null?`Tertinggi: <b>${esc(G.players[a.high].name)}</b>`:'Harga buka 60%. Belum ada tawaran.'}</p>`+(mine?(a.high==null?btn('Tawar '+a.bid,{type:'bid',inc:0},'go',P.cash<a.bid):[1,2,5].map(n=>btn('+'+n,{type:'bid',inc:n},'go',P.cash<a.bid+n)).join(''))+btn('Mundur',{type:'pass'}):'<p class="w">Menunggu penawar lain…</p>');}
  else if(G.phase=='quiz'){const q=G.quiz,LV=['','mudah','sedang','susah'];
-  title={jail:'🎓 Kuis penjara',stage:'🎤 Panggung Kuis (dobel)',tren:'🔥 Tren Indonesia',bangsa:'🦅 Wawasan Kebangsaan',disc:`🏷️ Kuis diskon ${G.disc?G.disc.step+1:1}/3 · ${BOARD[T.pos].name}`}[q.kind];
+  title={jail:'🎓 Kuis penjara',stage:'🎤 Panggung Kuis (dobel)',tren:'🔥 '+MAP.names.tren,bangsa:'🦅 '+MAP.names.bangsa,jkt:'🏙️ '+MAP.names.jkt,pop:'🎵 '+MAP.names.pop,disc:`🏷️ Kuis diskon ${G.disc?G.disc.step+1:1}/3 · ${BOARD[T.pos].name}`}[q.kind];
   const info=q.kind=='disc'?`${LV[q.lvl]} · benar +${q.pct}% · terkumpul ${G.disc.pct}%`:q.kind=='jail'?'benar langsung bebas':`${LV[q.lvl]} · benar +${q.reward} · salah -${q.penalty}`;
   h=busy?'<p class="w">Siap-siap…</p>':`<p class="w">${info}</p><p class="q">${esc(q.q)}</p><div class="opts">${q.opts.map((o,i)=>btn(esc(o),{type:'answer',choice:i,n:q.n},'',!mine)).join('')}</div>`+(mine?'':`<p class="w">${esc(T.name)} sedang menjawab</p>`);}
  else if(G.phase=='pick'){title='🃏 Pilih kartu';h='<p class="w">Pilih 1 dari 6 kartu.</p>';}
@@ -1345,7 +2058,14 @@ function render(){
   else if(G.phase=='vehicle')h='<p class="w">Pilih di garasi.</p>';
   else if(G.phase=='buy'){const t=BOARD[P.pos],c=buyPrice(G,P.pos),d=G.disc;h=(d?`<p>🏷️ Diskon <b>${d.pct}%</b> dari ${t.price}</p>`:'')+btn(`Beli ${t.name} (${c})`,{type:'buy'},'go big',P.cash<c)+(t.type=='city'&&!d?btn('🎓 Kuis dulu, diskon s/d 25%',{type:'discQuiz'},'go big'):'')+btn('Tidak, lelang',{type:'skip'});}
   else if(G.phase=='debt'){h=`<p>Uangmu kurang ${-P.cash}. Jual aset dulu.</p>`+btn('Jual otomatis',{type:'auto'},'go');}
-  else if(G.phase=='end')h=btn(G.again&&!P.jail?'🎲 Kembar! Lempar lagi':'Selesai giliran ➜',{type:'end'},'go big');}
+  else if(G.phase=='end'){const i=P.pos,t=BOARD[i];
+    if(t.type=='city'&&owner(G,i)===v){const lv=houses(G,i);
+     if(mayBuild(G,v,i)){const c=buildCost(i);h=btn(`${lv==2?'🏨 Bangun hotel':'🏠 Bangun rumah'} di ${t.name} (${c})<small>sewa ${rentOf(G,i)} → ${rentAt(G,i,lv+1)}${P.cash<c?' · uang kurang':''}</small>`,{type:'build',tile:i},'go big',P.cash<c);}
+     else h=`<p class="w">${lv==3?'🏨 Sudah hotel.':'Sudah bangun giliran ini.'} Sewa ${t.name}: ${rentOf(G,i)}</p>`;}
+    if(Object.keys(G.props).some(k=>+k!==i&&canBuild(G,v,+k)))h+=btn('🏗️ Bangun di kota lain',{type:'assets'});
+    const again=G.again&&!P.jail;
+    if(canBuildAny(G,v))h+=btn(`${again?'🎲 Kembar! Lempar lagi':'Lewati, selesai giliran ➜'}<small>otomatis dalam 8 detik</small>`,{type:'end'},'big');
+    else h+=`<p class="w">${again?'🎲 Kembar! Kamu lempar lagi…':'Giliran lanjut otomatis…'}</p>`;}}
  if(mode=='demo'){title='🎬 Cara main';h=demoPanel();}
  $('title').innerHTML=title;$('actions').innerHTML=h;renderStage(busy);coach(busy);
  $('bAsset').style.display=P&&!P.out&&G.phase!='over'?'':'none';
@@ -1359,10 +2079,10 @@ function renderSheet(){
  h+=`<p class="w">Beli atau upgrade hanya saat lewat START.${P.disc?' Kamu punya voucher diskon 50%.':''}</p>`;
  if(P.veh)h+=btn(`Jual, turun level (+${VEH[P.veh].cost/2})`,{type:'vehDown'},'',!manage);
  const mine=Object.keys(G.props).map(Number).filter(i=>owner(G,i)===v);
- h+=`<h4>Properti (${mine.length})</h4>`+(mine.length?'':'<p class="w">Belum punya.</p>');
+ h+=`<h4>Properti (${mine.length})</h4>`+(mine.length?'<p class="w">Bangun rumah/hotel: saat berhenti di kotamu (1 tingkat per giliran), atau kapan saja di giliranmu kalau satu grup warna sudah lengkap.</p>':'<p class="w">Belum punya.</p>');
  for(const i of mine){const t=BOARD[i],ct=t.type=='city';
   h+=`<div class="row"><span><em style="background:${ct?GROUPS[t.group][0]:'#888'}"></em>${t.name}<small>${ct?`${groupTiles(t.group).filter(k=>owner(G,k)===v).length}/${groupTiles(t.group).length} grup · ${houses(G,i)==3?'hotel':houses(G,i)+' rumah'} · `:''}sewa ${rentOf(G,i)}</small></span>`+
-  (ct&&canBuild(G,v,i)&&manage&&G.phase!='debt'?btn('🏠 '+buildCost(i),{type:'build',tile:i},'go'):'')+
+  (ct&&mayBuild(G,v,i)&&manage&&G.phase!='debt'?btn((houses(G,i)==2?'🏨 ':'🏠 ')+buildCost(i)+`<small>sewa → ${rentAt(G,i,houses(G,i)+1)}</small>`,{type:'build',tile:i},'go',P.cash<buildCost(i)):'')+
   (manage&&canSellB(G,v,i)?btn('Jual rumah',{type:'sellB',tile:i}):manage&&canSellP(G,v,i)?btn('Jual '+t.price/2,{type:'sellP',tile:i}):'')+'</div>';}
  if(v===G.turn&&(G.phase=='roll'||G.phase=='end')&&!G.offered){
   const others=Object.keys(G.props).map(Number).filter(i=>owner(G,i)!==v&&canSellP(G,owner(G,i),i));
@@ -1375,6 +2095,7 @@ function send(m){
  if(m.type=='demoNext'){demoNext();return;}
  if(mode=='demo'&&m.type!='menu'&&m.type!='close')return;
  if(m.type=='shake'){startShake();return;}
+ if(m.type=='assets'){sheet='asset';renderSheet();return;}
  if(m.type=='menu'){quit();return;} if(m.type=='close'){sheet=null;renderSheet();return;}
  if(m.type=='offer')sheet=null;
  if(mode=='client'){hostConn&&hostConn.open&&hostConn.send({t:'act',m,seq:G.seq});return;}
@@ -1384,7 +2105,7 @@ function floatEmoji(s,name){sfx(EMOSFX[s]);const e=document.createElement('div')
 // ---------- terima state ----------
 function apply(state,left){
  const fresh=!G||G.gid!==state.gid;G=state;
- if(fresh){buildBoard();show('game');seenMv=G.mvn;seenPop=G.pop.n;seenRn=G.rn;seenFx=G.fxn||0;fxQ=[];fxUntil=0;clearFx();animQ=[];anim=null;diceUntil=0;cancelShake();snapCamera();sheet=null;$('pop').classList.remove('on');}
+ if(fresh){setMap(G.map);buildBoard();show('game');seenMv=G.mvn;seenPop=G.pop.n;seenRn=G.rn;seenFx=G.fxn||0;fxQ=[];fxUntil=0;clearFx();animQ=[];anim=null;diceUntil=0;cancelShake();snapCamera();sheet=null;$('pop').classList.remove('on');}
  for(const m of G.mv)if(m.n>seenMv){animQ.push(m);token(m.p);seenMv=m.n;}
  for(const e of G.fx||[])if(e.n>seenFx){fxQ.push(e);seenFx=e.n;}
  if(shaking&&(G.phase!='roll'||view()!==G.turn))cancelShake();
@@ -1399,7 +2120,7 @@ function sync(){
  if(G.seq!==lastSeq){lastSeq=G.seq;
   let wait=0;for(const m of G.mv)if(m.n>seenHostMv){wait+=m.jump?900:Math.max(600,Math.min(3200,((m.dir<0?m.from-m.to:m.to-m.from)+66)%66*320));seenHostMv=m.n;}
   if(wait>3600)wait=3600;let paid=false;for(const e of G.fx||[])if(e.n>hostFx){hostFx=e.n;if(e.type=='pay'){if(!paid)wait+=1300;paid=true;}else wait+=FXMS[e.type];}if(G.rn>hostRn){hostRn=G.rn;wait+=DICEMS;}const now=Date.now();
-  const limit=G.phase=='quiz'?(G.quiz.kind=='jail'?30000:15000):G.phase=='auction'?10000:(mode=='host'?(G.phase=='vehicle'?45000:G.phase=='pick'?20000:G.phase=='end'?60000:30000):0);
+  const limit=G.phase=='quiz'?(G.quiz.kind=='jail'?30000:15000):G.phase=='auction'?10000:G.phase=='end'?endMs(G):(mode=='host'?(G.phase=='vehicle'?45000:G.phase=='pick'?20000:30000):0);
   hostDeadline=limit?now+wait+limit:0;botAt=now+wait+(G.phase=='quiz'?2500:G.phase=='auction'?900:G.phase=='vehicle'||G.phase=='pick'?2600:1100);
   if(mode!='client'&&mode!='demo'&&mode!='try')store.set('jr2_save_'+mode,{G,seats:seats.map(s=>({name:s.name,bot:s.bot,cid:s.cid})),code});}
  const left=hostDeadline?Math.max(0,hostDeadline-Date.now()):0;
@@ -1424,12 +2145,13 @@ setInterval(()=>{
  const left=deadline&&G&&G.phase!='over'?Math.max(0,Math.ceil((deadline-now)/1000)):null;showCount(left,now);
  if(!isHost()||!G||!mode||mode=='demo'||G.phase=='over')return;
  G.elapsed+=Math.min(dt,1000);
+ if(G.phase=='end'&&sheet&&view()===G.turn)hostDeadline=Math.max(hostDeadline,now+3000); // lagi buka aset, jangan ditutup dulu
  const a=actors(G),auto=i=>G.players[i].bot||(mode=='host'&&i>0&&seats[i]&&!seats[i].conn&&now-(seats[i].off||0)>15000);
  const b=a.find(auto);
  if(b!=null&&now>=botAt){if(!botAct(G,b))timeout(G);botAt=now+900;sync();}
  else if(hostDeadline&&now>hostDeadline){timeout(G);sync();}
 },200);
-function startGame(list,minutes){seats=list;const g=newGame(list,{minutes});g.gid=Date.now();lastSeq=-1;seenHostMv=0;hostRn=0;hostFx=0;G=g;forceFresh();sync();}
+function startGame(list,minutes){setMap(PICK);seats=list;const g=newGame(list,{minutes});g.gid=Date.now();lastSeq=-1;seenHostMv=0;hostRn=0;hostFx=0;G=g;forceFresh();sync();}
 function forceFresh(){const g=G;G=null;apply(g,0);}
 // ---------- jaringan ----------
 // Peer comes from /games/mqnet.js: messages relay through public MQTT brokers, so any network works.
@@ -1470,7 +2192,7 @@ function joinRoom(){
  const connect=()=>{if(!peer||peer.destroyed)return;hostConn=peer.connect(PREFIX+code,{reliable:true});const hc=hostConn;
   hc.on('open',()=>{hc.seen=Date.now();hc.send({t:'join',cid:CID,name:myName()});});
   hc.on('data',d=>{hc.seen=Date.now();if(!d||d.t=='hb')return;clearTimeout(t);msg('');
-   if(d.t=='lobby'){me=d.me;showLobby(d.names,false);}
+   if(d.t=='lobby'){me=d.me;showLobby(d.names,false,d.map);}
    if(d.t=='s'){me=d.me;apply(d.G,d.left);showCode();}
    if(d.t=='emoji')floatEmoji(d.e,d.name);});
   hc.on('close',()=>{if(mode=='client'&&hostConn===hc){floatEmoji('📡','menyambung ulang…');setTimeout(connect,2000);}});};
@@ -1484,14 +2206,21 @@ function emojiAll(e,name){floatEmoji(e,name);for(const [c] of conns)c.open&&c.se
 // ---------- menu ----------
 function show(id){for(const s of ['home','lobby','game'])$(s).hidden=s!=id;$('emo').hidden=!(mode=='host'||mode=='client');}
 function showCode(){$('room').textContent=code?'Room '+code:'';}
+let PICK=MAPS[store.get('jr_map')]?store.get('jr_map'):'nusantara';
+function pickMap(id){PICK=MAPS[id]?id:'nusantara';store.set('jr_map',PICK);const m=MAPS[PICK];
+ for(const b of $('vers').querySelectorAll('button'))b.className=b.dataset.v==PICK?'go':'';
+ document.querySelector('#home h1').innerHTML=m.title.join('<br>');document.title=m.title.join(' ').replace(/\B\w+/g,w=>w.toLowerCase());}
+$('vers').onclick=e=>{const b=e.target.closest('button[data-v]');if(b)pickMap(b.dataset.v);};
+$('lver').onchange=()=>{pickMap($('lver').value);if(mode=='host')lobby();};
+pickMap(PICK);
 const myName=()=>{const n=$('name').value.trim().slice(0,12)||'Pemain';store.set('jr_name',n);return n;};
-function lobby(){const names=seats.map(s=>s.name+(s.bot?' 🤖':''));for(const [c,s] of conns)if(c.open)c.send({t:'lobby',names,me:s});showLobby(names,true);}
-function showLobby(names,host){show('lobby');$('lcode').textContent=code;
+function lobby(){const names=seats.map(s=>s.name+(s.bot?' 🤖':''));for(const [c,s] of conns)if(c.open)c.send({t:'lobby',names,me:s,map:PICK});showLobby(names,true,PICK);}
+function showLobby(names,host,map){$('lname').textContent='Versi '+(MAPS[map]||BASE_MAP).label;$('lver').value=map||'nusantara';show('lobby');$('lcode').textContent=code;
  $('list').innerHTML=names.map((n,i)=>`<li style="--c:${COLORS[i]}">${esc(n)}${i==0?' (host)':''}</li>`).join('');
  $('hostctl').hidden=!host;$('wait').hidden=host;$('bStart').disabled=names.length<2;$('bBot').disabled=names.length>=6;}
 function quit(){clearFx();fxQ=[];mode=null;G=null;code='';for(const [c] of conns)c.close();conns.clear();if(peer){peer.destroy();peer=null;}hostConn=null;lock&&lock.release&&lock.release().catch(()=>{});$('room').textContent='';$('sheet').classList.remove('on');sheet=null;show('home');menu();}
 function menu(){const s=store.get('jr2_save_solo'),l=store.get('jr2_save_local'),h=store.get('jr2_save_host');let x='';
- for(const [k,d,lab] of [['solo',s,'Lanjutkan solo'],['local',l,'Lanjutkan satu HP'],['host',h,'Lanjutkan room '+(h&&h.code)]])if(d&&d.G&&d.G.phase!='over')x+=`<button data-resume="${k}">${lab}</button>`;
+ for(const [k,d,lab] of [['solo',s,'Lanjutkan solo'],['local',l,'Lanjutkan satu HP'],['host',h,'Lanjutkan room '+(h&&h.code)]])if(d&&d.G&&d.G.phase!='over')x+=`<button data-resume="${k}">${lab} (${(MAPS[d.G.map]||BASE_MAP).label})</button>`;
  $('resume').innerHTML=x;}
 $('resume').onclick=e=>{const k=e.target.dataset.resume;if(!k)return;const d=store.get('jr2_save_'+k);if(k=='host')return hostRoom(d);
  mode=k;me=0;seats=d.seats;code='';lastSeq=-1;seenHostMv=d.G.mvn;hostFx=d.G.fxn||0;hostRn=d.G.rn;G=d.G;forceFresh();sync();};
@@ -1513,4 +2242,3 @@ $('name').value=store.get('jr_name')||'';
 $('bDemo').onclick=startDemo;$('bTry').onclick=startTry;
 const q=new URLSearchParams(location.search).get('room');if(q)$('code').value=q.slice(0,4);
 menu();
-

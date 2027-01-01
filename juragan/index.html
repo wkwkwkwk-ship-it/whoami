@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <title>Juragan Nusantara</title>
-<meta name="claude:search" content="Game papan hexagon untuk HP tentang jual beli kota di Indonesia. Ada kendaraan dengan dadu bonus, kuis seru tentang Indonesia, lelang, dan mode lawan bot. Mirip game properti klasik.">
+<meta name="claude:search" content="Game papan hexagon untuk HP tentang jual beli kota: versi Nusantara, Jabodetabek, dan Dunia. Ada kendaraan dengan dadu bonus, kuis seru tentang Indonesia, lelang, dan mode lawan bot. Mirip game properti klasik.">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{font-family:system-ui,sans-serif;background:#0b2436;color:#fff;height:100vh;height:100dvh;overflow:hidden;user-select:none}
@@ -19,7 +19,7 @@ h1{font-size:34px;color:#ffe7a8;text-shadow:0 4px 0 #7a4a14;line-height:1.05;mar
 .box{background:#13364f;border-radius:16px;padding:12px;margin:10px 0}.box button{width:calc(100% - 6px)}
 #msg{color:#ffd76a;min-height:20px;font-size:14px}
 #lcode{font-size:52px;letter-spacing:10px;font-weight:900;color:#ffc53d}
-#list{list-style:none;text-align:left}#list li{background:#0f2c42;border-left:8px solid var(--c);border-radius:10px;padding:10px;margin:6px 0}
+#vers button{display:block}#vers button small{opacity:.7}#list{list-style:none;text-align:left}#list li{background:#0f2c42;border-left:8px solid var(--c);border-radius:10px;padding:10px;margin:6px 0}
 #game{height:100%;display:flex;flex-direction:column;position:relative;max-width:560px;margin:auto}
 #players{display:flex;gap:6px;overflow-x:auto;padding:6px;flex:none;position:relative}
 .pl{flex:1 0 auto;min-width:92px;background:#13364f;border-radius:12px;padding:5px 8px;border-bottom:4px solid var(--c);font-size:12px;opacity:.75}
@@ -98,6 +98,7 @@ button.pc:disabled{opacity:.85}button.pc{color:#fff;box-shadow:0 10px 24px #0008
 </style></head><body>
 <div id="home">
  <h1>JURAGAN<br>NUSANTARA</h1>
+ <div class="box" id="vers"><p style="font-weight:800;margin-bottom:4px">Pilih versi</p><button data-v="nusantara">🇮🇩 Nusantara<small>38 kota se-Indonesia</small></button><button data-v="jabodetabek">🏙️ Jabodetabek<small>Fokus Jakarta dan sekitarnya</small></button><button data-v="dunia">🌍 Dunia<small>38 kota dunia</small></button></div>
  <input id="name" maxlength="12" placeholder="Nama kamu" aria-label="Nama">
  <select id="mins0" aria-label="Durasi"><option value="45">Durasi 45 menit</option><option value="30">30 menit</option><option value="60">60 menit</option><option value="0">Sampai tinggal satu</option></select>
  <div class="box"><button id="bDemo">🎬 Tonton cara main (1 menit)</button><button id="bTry">🎮 Coba main dipandu</button></div>
@@ -109,8 +110,8 @@ button.pc:disabled{opacity:.85}button.pc{color:#fff;box-shadow:0 10px 24px #0008
 </div>
 <div id="lobby" hidden>
  <h1>Ruang tunggu</h1><p>Bagikan kode ini</p><div id="lcode"></div><ul id="list"></ul>
- <div id="hostctl" class="box"><select id="mins" aria-label="Durasi"><option value="45">45 menit</option><option value="30">30 menit</option><option value="60">60 menit</option><option value="0">Sampai tinggal satu</option></select><button id="bBot">+ Tambah bot</button><button id="bStart" class="go">Mulai</button></div>
- <p id="wait">Menunggu host memulai…</p><button id="bLeave">Keluar</button>
+ <div id="hostctl" class="box"><select id="lver" aria-label="Versi"><option value="nusantara">Versi Nusantara</option><option value="jabodetabek">Versi Jabodetabek</option><option value="dunia">Versi Dunia</option></select><select id="mins" aria-label="Durasi"><option value="45">45 menit</option><option value="30">30 menit</option><option value="60">60 menit</option><option value="0">Sampai tinggal satu</option></select><button id="bBot">+ Tambah bot</button><button id="bStart" class="go">Mulai</button></div>
+ <p id="lname" style="font-weight:800"></p><p id="wait">Menunggu host memulai…</p><button id="bLeave">Keluar</button>
 </div>
 <div id="game" hidden>
  <div id="players"></div>
@@ -123,5 +124,5 @@ button.pc:disabled{opacity:.85}button.pc{color:#fff;box-shadow:0 10px 24px #0008
 </div>
 <script src="/games/mqnet.js"></script>
 <script src="/juragan/three.min.js"></script>
-<script src="/juragan/game.js?v=4"></script>
+<script src="/juragan/game.js?v=5"></script>
 </body></html>

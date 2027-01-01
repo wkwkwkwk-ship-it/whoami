@@ -14,6 +14,20 @@ html,body{height:100%;background:#0c1a15;color:#f4efe2;font-family:system-ui,-ap
 .pl{flex:1;min-width:0;border:1px solid #2c4a3d;border-radius:10px;padding:5px 4px;text-align:center;font-size:12px}
 .pl b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pl.on{border-color:#e8c468;background:#1d3a2e}
+#top.many{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:5px}
+#top.many .pl{font-size:10px;padding:2px}
+.pl.talk{border-color:#4ade80;box-shadow:0 0 0 2px #4ade80,0 0 12px #4ade80}
+#talk{position:fixed;right:8px;z-index:12;display:flex;flex-direction:column;gap:8px}
+#talk button{width:44px;height:44px;flex:0 0 auto;padding:0;border-radius:50%;background:#0b1f17ee;border:2px solid #ffffff55;color:#fff;font-size:20px}
+#talk button.live{border-color:#4ade80}#talk button.muted{border-color:#ff7b7f}
+#chatbox{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:25;background:#0b1f17fa;border:2px solid #e8c468;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px}
+#chatbox[hidden]{display:none}
+#chatbox .emo,#chatbox form{display:flex;gap:6px}
+#chatbox button{padding:8px 0;flex:1}
+#chatbox input{flex:1;min-width:0;font-size:16px}
+#chatbox form button{flex:0 0 70px}
+#chatlog{max-height:140px;overflow:auto;font-size:13px;display:flex;flex-direction:column;gap:2px}
+.bubble{position:fixed;z-index:22;transform:translate(-50%,0);max-width:200px;background:#fff;color:#111;border-radius:12px;padding:5px 10px;font-size:14px;font-weight:700;pointer-events:none;overflow-wrap:anywhere;box-shadow:0 3px 10px #0008}
 #stage{flex:1;position:relative;min-height:0}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .tag{position:absolute;left:50%;transform:translateX(-50%);background:#000a;border-radius:20px;padding:4px 12px;font-size:13px;white-space:nowrap}
@@ -44,6 +58,7 @@ input{width:100%;padding:12px;border-radius:10px;border:1px solid #2c4a3d;backgr
 #board td,#board th{padding:8px 4px;border-bottom:1px solid #2c4a3d;text-align:right}
 #board td:nth-child(2),#board th:nth-child(2){text-align:left}
 #board small{display:block;color:#9db3a8;font-size:10px}
+#wallet small{display:block;font-size:11px}.net{font-weight:700;opacity:.9}.net.up{color:#3ddc97}.net.down{color:#ff7b7f}.pl .net{font-size:1.2em}
 #board .up{color:#3ddc97;font-weight:700}#board .down{color:#ff7b7f;font-weight:700}
 #board button{flex:none}
 .chips{display:flex;justify-content:center;gap:6px}
@@ -113,7 +128,7 @@ input{width:100%;padding:12px;border-radius:10px;border:1px solid #2c4a3d;backgr
 <div id="app">
   <div id="stage"><div id="rackinfo"></div><div id="sisa"></div><div id="timer" role="timer"></div></div>
   <div id="top"></div>
-    <div id="wallet"><div>Balance<b id="saldo">-</b></div><div>Bet<b id="taruhan">0</b></div><div>This round<b id="hasil">-</b></div><button class="alt" id="rank" aria-label="Standings">🏆</button><button class="alt" id="snd" aria-label="Sound">🔊</button></div>
+    <div id="wallet"><div>Balance<b id="saldo">-</b><small id="totalnet"></small></div><div>Bet<b id="taruhan">0</b></div><div>This round<b id="hasil">-</b></div><button class="alt" id="rank" aria-label="Standings">🏆</button><button class="alt" id="snd" aria-label="Sound">🔊</button></div>
     <div id="panel"><div id="msg" aria-live="polite"></div><div class="row" id="btns"></div></div>
 </div>
 <div id="board" hidden role="dialog" aria-label="Standings"><div class="box"><h1 id="btitle">Standings</h1><table id="btable"></table><div class="row" id="bbtns"></div></div></div>
@@ -130,7 +145,7 @@ input{width:100%;padding:12px;border-radius:10px;border:1px solid #2c4a3d;backgr
 </div></div>
 <script src="/blackjack/three.min.js"></script>
 <script src="/blackjack/mqtt.min.js"></script>
-<script src="/blackjack/net.js"></script>
-<script src="/blackjack/game.js"></script>
+<script src="/blackjack/net.js?v=2"></script>
+<script src="/blackjack/game.js?v=2"></script>
 </body>
 </html>
