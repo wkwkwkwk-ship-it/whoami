@@ -1,7 +1,8 @@
 /* Multiplayer transport over public MQTT brokers (WebSocket), exposed as the small slice of the PeerJS API the game uses.
    No WebRTC, so it works across any network. Every message goes to all brokers at once and is de-duplicated by sequence number,
    so play continues while at least one broker is up. Numbers start at the clock, so a host that reloads and reopens
-   the same room is not mistaken for old messages. */
+   the same room is not mistaken for old messages. Voice calls (call/answer) go directly between phones over WebRTC;
+   only the call setup travels through the brokers, in one message per side. */
 (()=>{
 const BROKERS=["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt"],PREFIX="ritvaldi/kring/v1/";
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -30,13 +31,26 @@ class Link{
  close(){this.dead=true;this.up=false;clearInterval(this.ping);try{this.ws.send(new Uint8Array([0xe0,0]));this.ws.close()}catch(e){}}}
 
 class Conn extends Emitter{
- constructor(peer,id){super();Object.assign(this,{peer,id,open:false,gone:false})}
- send(m){if(this.open)this.peer._out(this.id,"d",m)}
- close(){if(!this.gone){this.peer._out(this.id,"bye");this._drop()}}
- _drop(){if(this.gone)return;this.gone=true;this.open=false;clearInterval(this._hi);clearTimeout(this._gone);delete this.peer._conns[this.id];this.emit("close")}}
+ constructor(net,id){super();Object.assign(this,{net,id,peer:id,open:false,gone:false})}
+ send(m){if(this.open)this.net._out(this.id,"d",m)}
+ close(){if(!this.gone){this.net._out(this.id,"bye");this._drop()}}
+ _drop(){if(this.gone)return;this.gone=true;this.open=false;clearInterval(this._hi);clearTimeout(this._gone);delete this.net._conns[this.id];this.emit("close")}}
+
+/* one voice call; cid keeps late messages of an old call out of a new one */
+class Call extends Emitter{
+ constructor(net,id,cid,offer){super();Object.assign(this,{net,peer:id,cid,offer,pc:null,gone:false});net._calls[cid]=this}
+ async _start(stream){const pc=this.pc=new RTCPeerConnection({iceServers:[{urls:["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302"]}]});
+  stream.getTracks().forEach(t=>pc.addTrack(t,stream));pc.ontrack=e=>this.emit("stream",e.streams[0]);pc.onconnectionstatechange=()=>{if(pc.connectionState=="failed")this.close()};
+  try{if(this.offer)await pc.setRemoteDescription(this.offer);await pc.setLocalDescription(this.offer?await pc.createAnswer():await pc.createOffer());
+   if(pc.iceGatheringState!="complete")await new Promise(r=>{setTimeout(r,2500);pc.addEventListener("icegatheringstatechange",()=>{if(pc.iceGatheringState=="complete")r()})});
+   if(!this.gone)this._tell({sdp:pc.localDescription})}catch(e){if(!this.gone){this.emit("error",e);this.close()}}}
+ _tell(d){this.net._out(this.peer,"rtc",{c:this.cid,...d})}
+ answer(stream){if(!this.pc&&!this.gone)this._start(stream)}
+ close(){if(!this.gone){this._tell({bye:1});this._drop()}}
+ _drop(){if(this.gone)return;this.gone=true;delete this.net._calls[this.cid];if(this.pc)this.pc.close();this.emit("close")}}
 
 class Peer extends Emitter{
- constructor(id){super();if(typeof id!="string")id="p-"+rid(12);Object.assign(this,{id,open:false,destroyed:false,_seq:Date.now(),_seen:{},_conns:{}});
+ constructor(id){super();if(typeof id!="string")id="p-"+rid(12);Object.assign(this,{id,open:false,destroyed:false,_seq:Date.now(),_seen:{},_conns:{},_calls:{}});
   const inbox=PREFIX+id;this._links=BROKERS.map(u=>new Link(u,inbox,t=>this._in(t),()=>{if(!this.open&&!this.destroyed){this.open=true;this.emit("open",id)}}));
   this._fail=setTimeout(()=>{if(!this.open&&!this.destroyed)this.emit("error",{type:"network"})},10000)}
  _out(to,k,d){const t=JSON.stringify({k,f:this.id,s:++this._seq,d});this._links.forEach(l=>l.pub(PREFIX+to,t))}
@@ -45,11 +59,16 @@ class Peer extends Emitter{
   if(m.k=="hi"){if(!c){c=this._conns[m.f]=new Conn(this,m.f);c.open=true;this.emit("connection",c)}this._out(m.f,"ok")}
   else if(m.k=="ok"&&c&&!c.open){clearInterval(c._hi);clearTimeout(c._gone);c.open=true;c.emit("open")}
   else if(m.k=="d"&&c&&c.open)c.emit("data",m.d);
-  else if(m.k=="bye"&&c)c._drop()}
+  else if(m.k=="bye"&&c)c._drop();
+  else if(m.k=="rtc"&&m.d)this._rtc(m.f,m.d)}
+ _rtc(from,d){const c=this._calls[d.c];
+  if(c){if(c.peer!==from)return;if(d.bye)c._drop();else if(d.sdp&&d.sdp.type=="answer"&&c.pc&&c.pc.signalingState=="have-local-offer")c.pc.setRemoteDescription(d.sdp).catch(()=>c.close())}
+  else if(d.sdp&&d.sdp.type=="offer"&&typeof d.c=="string"&&this._h.call)this.emit("call",new Call(this,from,d.c,d.sdp))}
+ call(to,stream){const c=new Call(this,to,rid(12));c._start(stream);return c}
  connect(to){const c=this._conns[to]=new Conn(this,to),hi=()=>this._out(to,"hi");
   hi();c._hi=setInterval(hi,1000);c._gone=setTimeout(()=>{clearInterval(c._hi);if(!c.open&&!this.destroyed)this.emit("error",{type:"peer-unavailable"})},8000);return c}
  reconnect(){}
- destroy(){if(this.destroyed)return;Object.values(this._conns).forEach(c=>{clearInterval(c._hi);clearTimeout(c._gone);c.gone=true;if(c.open)this._out(c.id,"bye")});
+ destroy(){if(this.destroyed)return;Object.values(this._calls).forEach(c=>c.close());Object.values(this._conns).forEach(c=>{clearInterval(c._hi);clearTimeout(c._gone);c.gone=true;if(c.open)this._out(c.id,"bye")});
   this.destroyed=true;this.open=false;clearTimeout(this._fail);setTimeout(()=>this._links.forEach(l=>l.close()),150)}}
 
 window.Peer=Peer})();

@@ -843,7 +843,7 @@ function act(G,seat,m){
   case 'pick': if(!mine||ph!='pick'||!Number.isInteger(m.k)||!G._.hand[m.k])return false; G.seq++;pickCard(G,m.k);return true;
   case 'answer': if(!mine||ph!='quiz'||(m.n!=null&&m.n!==G.quiz.n))return false; // n: ketukan dobel tidak menjawab soal berikutnya
     G.seq++;quizAnswer(G,m.choice);return true;
-  case 'end': if(!mine||ph!='end')return false; G.seq++; if(G.again&&!P.jail){G.built=false;G.phase='roll';G.again=false;G.dice=null;}else nextTurn(G);return true;
+  case 'end': if(!mine||ph!='end')return false; G.seq++; if(G.again&&!P.jail){G.built=false;G.phase='roll';G.again=false;G.dice=null;log(G,`🎲 Dadu kembar! ${P.name} jalan lagi.`);emit(G,{type:'banner',icon:'🎲',title:'Dadu kembar!',sub:P.name+' jalan lagi'});}else nextTurn(G);return true;
   case 'build': if(!manage||ph=='debt'||!okTile||!canBuild(G,seat,i))return false; P.cash-=buildCost(i);payFx(G,seat,null,buildCost(i));if(P.pos===i&&G.phase=='end')G.built=true;G.props[i].h++;{const h=G.props[i].h,what=h==3?'Hotel':'Rumah ke-'+h;log(G,`🏗️ ${P.name} bangun ${what} di ${BOARD[i].name}. Sewa jadi ${rentOf(G,i)}.`);emit(G,{type:'banner',icon:h==3?'🏨':'🏠',title:what+' dibangun!',sub:BOARD[i].name+' · sewa jadi '+rentOf(G,i)});}break;
   case 'sellB': if(!manage||!okTile||!canSellB(G,seat,i))return false; sellBuilding(G,seat,i);break;
   case 'sellP': if(!manage||!okTile||!canSellP(G,seat,i))return false; sellProp(G,seat,i);log(G,`${P.name} menjual ${BOARD[i].name}.`);break;
@@ -2048,12 +2048,12 @@ function render(){
  else if(G.phase=='quiz'){const q=G.quiz,LV=['','mudah','sedang','susah'];
   title={jail:'🎓 Kuis penjara',stage:'🎤 Panggung Kuis (dobel)',tren:'🔥 '+MAP.names.tren,bangsa:'🦅 '+MAP.names.bangsa,jkt:'🏙️ '+MAP.names.jkt,pop:'🎵 '+MAP.names.pop,disc:`🏷️ Kuis diskon ${G.disc?G.disc.step+1:1}/3 · ${BOARD[T.pos].name}`}[q.kind];
   const info=q.kind=='disc'?`${LV[q.lvl]} · benar +${q.pct}% · terkumpul ${G.disc.pct}%`:q.kind=='jail'?'benar langsung bebas':`${LV[q.lvl]} · benar +${q.reward} · salah -${q.penalty}`;
-  h=busy?'<p class="w">Siap-siap…</p>':`<p class="w">${info}</p><p class="q">${esc(q.q)}</p><div class="opts">${q.opts.map((o,i)=>btn(esc(o),{type:'answer',choice:i,n:q.n},'',!mine)).join('')}</div>`+(mine?'':`<p class="w">${esc(T.name)} sedang menjawab</p>`);}
+  h=(mode=='local'&&!T.bot?`<p class="who" style="--c:${T.color}">${esc(T.name)} yang menjawab</p>`:'')+(busy?'<p class="w">Siap-siap…</p>':`<p class="w">${info}</p><p class="q">${esc(q.q)}</p><div class="opts">${q.opts.map((o,i)=>btn(esc(o),{type:'answer',choice:i,n:q.n},'',!mine)).join('')}</div>`+(mine?'':`<p class="w">${esc(T.name)} sedang menjawab</p>`));}
  else if(G.phase=='pick'){title='🃏 Pilih kartu';h='<p class="w">Pilih 1 dari 6 kartu.</p>';}
  else if(G.phase=='trade'){const t=G.trade;title='🤝 Tawaran beli';h=`<p>${esc(G.players[t.from].name)} mau beli <b>${BOARD[t.tile].name}</b> dari ${esc(G.players[t.to].name)} seharga ${t.amount}.</p>`+(mine?btn('Jual',{type:'accept'},'go')+btn('Tolak',{type:'reject'}):'<p class="w">Menunggu jawaban…</p>');}
  else{title=v===G.turn&&!(mode=='local'&&T.bot)?`Giliran ${mode=='local'?esc(T.name):'kamu'}`:`Giliran ${esc(T.name)}`;
   if(!mine)h=`<p class="w">${busy?'Bergerak…':'Sambil menunggu, pantau papan.'}</p>`;
-  else if(G.phase=='roll'){h=btn('🎲 Kocok dadu',{type:'shake'},'go big');if(P.jail)h+=btn('Bayar 50',{type:'payJail'},'',P.cash<50)+(P.cards?btn('Pakai kartu',{type:'cardJail'}):'')+(P.jailAsked?'':btn('Kuis sulit',{type:'quizJail'}));}
+  else if(G.phase=='roll'){h=btn(mode=='local'?`🎲 ${esc(T.name)}, kocok dadu`:'🎲 Kocok dadu',{type:'shake'},'go big');if(P.jail)h+=btn('Bayar 50',{type:'payJail'},'',P.cash<50)+(P.cards?btn('Pakai kartu',{type:'cardJail'}):'')+(P.jailAsked?'':btn('Kuis sulit',{type:'quizJail'}));}
   else if(G.phase=='bonus'){const a=d[0]+d[1];h=`<p>${VEH[P.veh].icon} Dadu kendaraan: ${d[2]}. Mau dipakai?</p>`+[[false,a],[true,a+d[2]]].filter((x,i)=>i==0||d[2]>0).map(([u,n])=>{const k=(P.pos+n)%BOARD.length,t=BOARD[k],o=owner(G,k);return btn(`Maju ${n}<small>${t.name}${o!=null&&o!=v?' · sewa '+rentOf(G,k):o==null&&t.price&&t.type!='tax'?' · harga '+t.price:''}</small>`,{type:'bonus',use:u},'go');}).join('');}
   else if(G.phase=='vehicle')h='<p class="w">Pilih di garasi.</p>';
   else if(G.phase=='buy'){const t=BOARD[P.pos],c=buyPrice(G,P.pos),d=G.disc;h=(d?`<p>🏷️ Diskon <b>${d.pct}%</b> dari ${t.price}</p>`:'')+btn(`Beli ${t.name} (${c})`,{type:'buy'},'go big',P.cash<c)+(t.type=='city'&&!d?btn('🎓 Kuis dulu, diskon s/d 25%',{type:'discQuiz'},'go big'):'')+btn('Tidak, lelang',{type:'skip'});}
@@ -2160,6 +2160,11 @@ function forceFresh(){const g=G;G=null;apply(g,0);}
 const PREFIX='jrgn-nus2-',QUIET=30000;
 setInterval(()=>{const now=Date.now(),beat=c=>{if(!c.open)return;c.send({t:'hb'});if(now-c.seen>QUIET)c.close();};
  if(mode=='host')[...conns.keys()].forEach(beat);else if(mode=='client'&&hostConn)beat(hostConn);},2000);
+// chat dan suara room: modulnya di /games/chat.js
+const seatOf=i=>({name:G&&G.players[i]?G.players[i].name:seats[i].name,color:COLORS[i]});
+Chat.init({active:()=>!!(peer&&peer.open&&((mode=='host'&&seats.length)||(mode=='client'&&hostConn&&hostConn.open))),host:()=>mode=='host',peer:()=>peer,
+ conns:()=>[...conns.keys()],up:()=>hostConn,who:c=>{const s=conns.get(c);return s>0&&seats[s]?seatOf(s):null;},me:()=>seatOf(0)},
+ {quick:['Mantap!','Buruan dong','Wkwk','Bayar sewa!','👏','😂','🔥'],send:'Kirim',ph:'Ketik pesan…',leave:'Keluar voice',on:'Voice aktif. Tekan 🎤 untuk mute.',denied:'Mic diblokir. Izinkan lewat pengaturan browser.'});
 function needPeer(){if(window.Peer)return true;msg('Modul online belum termuat. Cek internet lalu muat ulang.');return false;}
 function msg(t){$('msg').textContent=t;}
 function hostRoom(saved){
@@ -2174,7 +2179,7 @@ function hostRoom(saved){
  peer.on('error',e=>msg('Gangguan koneksi: '+e.type));
  peer.on('disconnected',()=>{setTimeout(()=>peer&&!peer.destroyed&&peer.reconnect(),2000);});
  peer.on('connection',c=>{
-  c.on('data',d=>{c.seen=Date.now();if(!d||typeof d!='object'||d.t=='hb')return;
+  c.on('data',d=>{c.seen=Date.now();if(!d||typeof d!='object'||d.t=='hb'||Chat.data(d,c))return;
    if(d.t=='join'){const cid=String(d.cid).slice(0,20);let k=seats.findIndex(s=>s.cid===cid&&!s.bot);
     if(k<0&&!G&&seats.length<6){k=seats.push({name:String(d.name||'Pemain').slice(0,12),cid,bot:false})-1;}
     if(k>0)seats[k].conn=c;conns.set(c,k>0?k:-1);
@@ -2191,7 +2196,7 @@ function joinRoom(){
  const t=setTimeout(()=>{if(!G&&$('lobby').hidden){quit();msg('Room tidak ditemukan. Cek kodenya dan pastikan host masih membuka game.');}},12000);
  const connect=()=>{if(!peer||peer.destroyed)return;hostConn=peer.connect(PREFIX+code,{reliable:true});const hc=hostConn;
   hc.on('open',()=>{hc.seen=Date.now();hc.send({t:'join',cid:CID,name:myName()});});
-  hc.on('data',d=>{hc.seen=Date.now();if(!d||d.t=='hb')return;clearTimeout(t);msg('');
+  hc.on('data',d=>{hc.seen=Date.now();if(!d||d.t=='hb'||Chat.data(d))return;clearTimeout(t);msg('');
    if(d.t=='lobby'){me=d.me;showLobby(d.names,false,d.map);}
    if(d.t=='s'){me=d.me;apply(d.G,d.left);showCode();}
    if(d.t=='emoji')floatEmoji(d.e,d.name);});
@@ -2226,7 +2231,7 @@ $('resume').onclick=e=>{const k=e.target.dataset.resume;if(!k)return;const d=sto
  mode=k;me=0;seats=d.seats;code='';lastSeq=-1;seenHostMv=d.G.mvn;hostFx=d.G.fxn||0;hostRn=d.G.rn;G=d.G;forceFresh();sync();};
 const solo=n=>{mode='solo';me=0;code='';showCode();startGame([{name:myName()},...['Budi','Sari','Togar','Ayu','Made'].slice(0,n).map(name=>({name,bot:true}))],+$('mins0').value);};
 $('bSolo').onclick=()=>solo(3);$('bSolo5').onclick=()=>solo(5);
-$('bLocal').onclick=()=>{const n=+$('localN').value;mode='local';code='';showCode();startGame(Array.from({length:n},(_,i)=>({name:i==0?myName():'Pemain '+(i+1)})),+$('mins0').value);};
+$('bLocal').onclick=()=>{const n=+$('localN').value;mode='local';code='';showCode();startGame(Array.from({length:n},(_,i)=>({name:i==0?($('name').value.trim()?myName():'Pemain 1'):'Pemain '+(i+1)})),+$('mins0').value);};
 $('bHost').onclick=()=>hostRoom();$('bJoin').onclick=joinRoom;
 $('bBot').onclick=()=>{const names=['Budi','Sari','Togar','Ayu','Made'];seats.push({name:names.find(n=>!seats.some(s=>s.name==n)),bot:true});lobby();};
 $('bStart').onclick=()=>{showCode();startGame(seats,+$('mins').value);};

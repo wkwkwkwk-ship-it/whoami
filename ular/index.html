@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>Ular Tangga Kehidupan</title>
+<meta name="claude:search" content="Ular Tangga Kehidupan, game papan 3D untuk HP dalam bahasa Indonesia melawan bot. Pemain tumbuh dari bayi sampai pensiun lewat sekolah, kuliah, karier, dan mini game, lalu mengadu skor hidup. Mirip The Game of Life dan ular tangga.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#bfe3ef;color:#23303a;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#c{position:fixed;inset:0;display:block}
+#hud{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));display:none;gap:6px;z-index:2}
+.stat{flex:1;background:#fffdf6;border-radius:12px;padding:6px 8px;box-shadow:0 2px 8px #0002;min-width:0}
+.stat small{display:block;font-size:10px;color:#6b7780}.stat b{font-size:14px;white-space:nowrap}
+#info{position:fixed;left:8px;right:8px;top:calc(62px + env(safe-area-inset-top));font-size:12px;text-align:center;display:none;z-index:2}
+#info span{background:#fffdf6dd;border-radius:20px;padding:4px 10px;display:inline-block}
+#bar{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:2;display:none}
+button{font:inherit;border:0;border-radius:14px;padding:14px;font-weight:700;background:#e4572e;color:#fff;width:100%;box-shadow:0 4px 0 #a83a19;cursor:pointer}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #a83a19}
+button.alt{background:#fff;color:#23303a;box-shadow:0 4px 0 #c9c2b0}
+button:disabled{opacity:.45}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:82%;overflow:auto;background:#fffaf0;border-radius:22px 22px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px #0003;display:none;z-index:3;max-width:520px;margin:auto}
+#sheet h2{font-size:19px;margin-bottom:6px}#sheet p{font-size:14px;line-height:1.45;margin-bottom:10px}
+#sheet button{margin-top:10px}
+button .d{display:block;font-weight:400;font-size:12px;opacity:.85;margin-top:2px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.card{aspect-ratio:3/4;border-radius:12px;background:repeating-linear-gradient(45deg,#1f6f78 0 8px,#23808a 8px 16px);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:5px;font-size:11px;font-weight:700;border:3px solid #fff;box-shadow:0 3px 8px #0003;cursor:pointer}
+.card.open{background:#fff;color:#23303a;border-color:#f2b134}.card.pick{background:#f2b134;color:#23303a}.card i{font-style:normal;font-size:28px}.card em{font-style:normal;font-weight:400;font-size:10px}
+#wheel{width:230px;height:230px;border-radius:50%;margin:8px auto;transition:transform 2.6s cubic-bezier(.15,.8,.2,1);position:relative;box-shadow:0 0 0 6px #fff,0 4px 14px #0004}
+#pin{width:0;height:0;border:12px solid transparent;border-top:20px solid #23303a;margin:0 auto -14px;position:relative;z-index:1}
+#legend{font-size:12px;margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#legend div:before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:5px}
+#dice{position:fixed;left:0;right:0;top:36%;text-align:center;font-size:110px;z-index:2;pointer-events:none;color:#fff;text-shadow:0 4px 12px #0007}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}td{padding:5px 2px;border-bottom:1px solid #eadfc8}td:last-child{text-align:right;font-weight:700}
+#map{position:fixed;right:10px;top:calc(94px + env(safe-area-inset-top));width:46px;padding:10px 0;z-index:2;background:#fffdf6;color:#23303a;box-shadow:0 3px 0 #c9c2b0}
+ @media (orientation:landscape){#sheet{left:auto;right:0;top:0;bottom:0;width:48%;max-width:420px;max-height:100%;border-radius:22px 0 0 22px;margin:0}#bar{left:auto;width:220px}#hud{right:auto;width:60%}#info{right:auto;width:60%}#map{top:8px}}
+.big{font-size:28px!important;font-weight:800;text-align:center}.grid.two{grid-template-columns:1fr 1fr}.grid.four{grid-template-columns:repeat(4,1fr)}
+.timer{height:8px;background:#eadfc8;border-radius:8px;overflow:hidden;margin:6px 0 10px}.timer i{display:block;height:100%;background:#e4572e;animation:tm linear forwards}@keyframes tm{from{width:100%}to{width:0}}
+.meter{position:relative;height:44px;background:#eadfc8;border-radius:10px;margin:14px 0}.meter b{position:absolute;top:0;bottom:0;background:#2f9e5b}.meter i{position:absolute;top:-6px;bottom:-6px;width:5px;margin-left:-2px;background:#23303a;border-radius:4px}
+#rain{position:relative;height:250px;overflow:hidden;background:#dff1f8;border-radius:14px;touch-action:none}#rain span{position:absolute;top:-50px;font-size:42px;padding:2px;cursor:pointer;animation:fall 2.3s linear forwards;user-select:none}@keyframes fall{to{transform:translateY(310px)}}
+button{touch-action:manipulation;user-select:none}
+#who{position:fixed;left:8px;right:64px;top:calc(62px + env(safe-area-inset-top));display:none;gap:4px;flex-wrap:wrap;z-index:2}
+#who span{background:#fffdf6dd;border-radius:20px;padding:3px 8px;font-size:12px;border:2px solid var(--c);font-weight:600}#who span.on{background:var(--c);color:#fff}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(100px + env(safe-area-inset-top));background:#23303aee;color:#fff;border-radius:20px;padding:6px 14px;font-size:13px;display:none;z-index:4;white-space:nowrap}
+#pop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:5;background:#0005;padding:24px}#pop.show{display:flex}
+.card2{background:#fffaf0;border-radius:24px;padding:20px;text-align:center;width:100%;max-width:340px;animation:pop .45s cubic-bezier(.2,1.7,.4,1);border:6px solid #f2b134}.good .card2{border-color:#2f9e5b}.bad .card2{border-color:#c0392b;animation:shake .5s}
+.card2 .ico{font-size:80px;animation:boing 1s ease infinite}.card2 h2{margin:4px 0 8px}.card2 p{font-size:15px;margin-bottom:14px;line-height:1.45}
+@keyframes pop{from{transform:scale(.3) rotate(-8deg);opacity:0}}@keyframes shake{0%{transform:scale(.6)}30%{transform:translateX(-14px)}50%{transform:translateX(12px)}70%{transform:translateX(-7px)}}@keyframes boing{50%{transform:translateY(-10px) scale(1.12)}}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden}.confetti span{position:absolute;top:-40px;animation:drop 1.9s linear forwards}@keyframes drop{to{transform:translateY(110vh) rotate(400deg)}}
+#end{position:fixed;inset:0;display:none;z-index:6;background:linear-gradient(#24476b,#6fb7e8);color:#fff;overflow:auto;padding:24px 14px;text-align:center}#end p{margin:4px 0 12px}
+#shelf{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.thing{background:#fffaf0;color:#23303a;border-radius:12px;padding:6px 3px;font-size:10px;animation:fly .5s cubic-bezier(.2,1.6,.4,1)}.thing i{display:block;font-style:normal;font-size:30px}@keyframes fly{from{transform:translateY(180px) scale(.2) rotate(40deg);opacity:0}}
+#count{display:flex;gap:8px;margin:14px 0}#count div{flex:1;background:#fffaf0;color:#23303a;border-radius:12px;padding:8px}#count small{display:block;font-size:11px}#count b{font-size:18px}
+#podium{display:flex;align-items:flex-end;justify-content:center;gap:8px;min-height:240px;margin:10px 0}.col{flex:1;max-width:80px;animation:rise .8s both;animation-delay:var(--d)}.col i{font-style:normal;font-size:32px;display:block}.col .bar{border-radius:10px 10px 0 0;font-weight:800;padding-top:8px;font-size:18px}@keyframes rise{from{transform:translateY(220px);opacity:0}}
+#end table{background:#fffaf0;color:#23303a;border-radius:12px;text-align:left}#end td{padding:7px 10px}
+#sheet input{display:block;width:100%;box-sizing:border-box;font-size:17px;padding:12px;border:2px solid #d8cfb8;border-radius:12px;margin:0 0 8px;background:#fff;color:#23303a}
+#err{color:#b0382c;font-size:13px;text-align:center}.code{letter-spacing:4px;color:#e4572e}#roster div{border-left:8px solid var(--c);background:#fff;border-radius:8px;padding:8px 10px;margin-bottom:6px;font-weight:600}
+#wait{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));display:none;gap:10px;align-items:center;justify-content:center;background:#23303acc;color:#fff;border-radius:14px;padding:12px;z-index:1}#wait button{width:auto;margin:0;padding:8px 12px;font-size:13px}
+#reveal{position:fixed;inset:0;z-index:7;pointer-events:none}#rstage{position:absolute;left:0;right:0;top:50%;height:0;display:flex;justify-content:center;align-items:center;perspective:900px}
+#skip{pointer-events:auto;position:absolute;left:25%;right:25%;width:50%;bottom:calc(14px + env(safe-area-inset-bottom))}
+.rcard{pointer-events:auto;position:absolute;width:240px;min-height:290px;box-sizing:border-box;background:linear-gradient(160deg,#fffdf6,#ffe9b8);color:#23303a;border:7px solid #f2b134;border-radius:24px;padding:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 20px 50px #0008}
+.rcard small{font-weight:700;color:#8a6a1f}.rcard i{font-style:normal;font-size:92px;line-height:1.25;animation:boing 1s ease infinite}.rcard h3{margin:6px 0;font-size:22px}.rcard p{margin:0;font-size:14px}
+.a0{animation:rflip .6s cubic-bezier(.2,1.3,.4,1)}.a1{animation:rdrop .65s cubic-bezier(.3,1.6,.5,1)}.a2{animation:rspin .6s cubic-bezier(.2,1.3,.4,1)}.a3{animation:rzoom .5s cubic-bezier(.2,1.8,.4,1)}
+@keyframes rflip{from{transform:rotateY(180deg) scale(.6)}}@keyframes rdrop{from{transform:translateY(-90vh) rotate(-18deg)}}@keyframes rspin{from{transform:rotate(-540deg) scale(0)}}@keyframes rzoom{from{transform:scale(3);opacity:0}}
+#talkbtn{position:fixed;right:10px;top:calc(164px + env(safe-area-inset-top));width:46px;height:46px;margin:0;padding:0;font-size:22px;display:none;z-index:9;background:#fffdf6;color:#23303a}#talkbtn em{position:absolute;top:-6px;right:-4px;background:#c0392b;color:#fff;border-radius:10px;font-size:11px;font-style:normal;padding:1px 6px}#talkbtn s{position:absolute;bottom:-6px;left:-4px;font-size:14px;text-decoration:none}
+#talk{position:fixed;left:8px;right:8px;top:calc(60px + env(safe-area-inset-top));height:min(62vh,460px);display:none;flex-direction:column;gap:6px;background:#fffaf0;color:#23303a;border-radius:18px;padding:12px;z-index:10;box-shadow:0 10px 40px #0007}
+#talk button{width:auto;margin:0;padding:8px 12px;font-size:14px}.thead{display:flex;justify-content:space-between;align-items:center}#msgs{flex:1;overflow:auto;background:#fff;border-radius:10px;padding:8px;font-size:14px;text-align:left}#msgs .me{color:#1d4e89}
+#quick{display:flex;gap:4px;overflow-x:auto;flex:none}#quick button{white-space:nowrap;padding:6px 10px!important}#tform{display:flex;gap:6px}#tin{flex:1;min-width:0;font-size:16px;padding:8px;border:2px solid #d8cfb8;border-radius:10px}
+#conv{margin:14px 0}.total,.crow{background:#fffaf0;color:#23303a;border-radius:12px;padding:8px 12px;margin-bottom:6px}.total small{display:block}.total b{font-size:38px;color:#e4572e}
+.crow{display:flex;align-items:center;gap:10px;text-align:left;animation:fly .45s}.crow i{font-style:normal;font-size:26px}.crow span{flex:1;font-size:13px;font-weight:600}.crow small{display:block;font-weight:400;color:#777}.crow b{font-size:20px}
+#end.pod{background:none;pointer-events:none;padding-top:10px;text-shadow:0 2px 4px #0009}#end.pod>*{pointer-events:auto}#podspace{height:44vh;pointer-events:none!important}#end.pod table,#end.pod button{text-shadow:none}
+#road{position:relative;height:220px;overflow:hidden;border-radius:14px;background:#5a6470 repeating-linear-gradient(90deg,transparent 0 33%,#fff6 33% 33.6%,transparent 33.6% 33.3%);touch-action:none}#road span{position:absolute;top:-40px;font-size:34px;line-height:40px}#road #me_{top:170px;transition:left .08s}
+.pad{display:flex;gap:8px;margin-top:8px}#sheet .pad button{font-size:24px;height:64px;touch-action:manipulation;user-select:none}
+.herbs{display:grid;grid-template-columns:1fr 1fr;gap:8px}#sheet .herbs button{margin:0;font-size:28px;height:68px}#sheet .herbs button.lit{background:#ffd60a;transform:scale(1.08)}
+#find{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}#sheet #find button{margin:0;padding:0;height:44px;font-size:24px;background:#fff;box-shadow:none;touch-action:manipulation}
+#curtain{position:fixed;inset:0;z-index:12;background:#0b0b14;color:#ffd60a;display:flex;flex-direction:column;align-items:center;justify-content:center;animation:fade .4s}#curtain h2{font-size:42px;animation:pop .6s}#curtain p{letter-spacing:10px;font-weight:800;animation:boing .5s infinite}@keyframes fade{from{opacity:0}}
+@media (orientation:landscape){
+ #sheet{width:46%;max-width:440px;overflow-y:auto;box-sizing:border-box}#hud{left:8px;right:auto;width:min(520px,52%)}#who{right:auto;width:52%}#map{top:auto;bottom:90px;right:auto;left:12px}#talkbtn{top:auto;bottom:150px;right:auto;left:12px}
+ #toast{left:27%}#talk{left:auto;width:360px;top:10px;height:calc(100% - 40px)}#wait{right:auto;width:min(420px,50%)}
+ #end{padding-left:max(14px,calc(50% - 320px));padding-right:max(14px,calc(50% - 320px))}#shelf{grid-template-columns:repeat(6,1fr)}
+ #end.pod{left:auto;right:0;width:min(420px,44%);padding:10px;background:#24476be6;pointer-events:auto}#end.pod #podspace{display:none}
+ #find button{height:min(44px,8vh)!important}
+ .herbs button{height:min(68px,14vh)!important}}
+@media (orientation:landscape) and (max-height:520px){#road{zoom:.65}#road~.pad button{padding:8px!important}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+ <div class="stat" style="flex:1.5"><small>💰 Uang</small><b id="hU"></b></div>
+ <div class="stat"><small>💛 Poin</small><b id="hP"></b></div>
+ <div class="stat"><small>🧠 Otak</small><b id="hO"></b></div>
+ <div class="stat"><small>🤝 Relasi</small><b id="hR"></b></div>
+ <div class="stat"><small>👶 Anak</small><b id="hA"></b></div>
+</div>
+<div id="who"></div><div id="wait"></div><button id="talkbtn" aria-label="Chat">💬</button><div id="talk"><div class="thead"><b>Obrolan room</b><button id="tclose">Tutup</button></div><button id="mic">🎙️ Aktifkan suara</button><small id="vnote">Suara mati.</small><div id="msgs"></div><div id="quick"></div><form id="tform"><input id="tin" maxlength="120" placeholder="Tulis pesan" autocomplete="off"><button>Kirim</button></form></div><div id="toast"></div><div id="pop"></div><div id="end"></div>
+<div id="dice"></div>
+<button id="map" aria-label="Lihat peta">🗺️</button>
+<div id="bar"><button id="roll">🎲 Kocok dadu</button></div>
+<div id="sheet"></div>
+<script src="/kring/three.min.js"></script>
+<script src="/blackjack/mqtt.min.js"></script>
+<script src="/ular/game.js"></script>
+</body>
+</html>

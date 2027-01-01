@@ -552,6 +552,58 @@ window.claude?.hot?.snapshot(()=>({pos,pick:PICK,strokes,scores,ball,used:elapse
 const resume=d=>{if(d&&d.ball){Object.assign(me,d.me||{});scores=d.scores;used=d.used||0;startClock();setRound(d.pick||PICK);pos=d.pos||0;if(scores[pos]){if(pos<17)pos++;else{finish();return}load()}else{load();strokes=d.strokes;ball=d.ball;aimNow();club=autoClub();hud()}beginHole();$("modal").style.display="none";busy=false}};
 /* ---------- pace of play + multiplayer (up to 4) ---------- */
 const LIMIT=window.HOLE_LIMIT||60,limitOf=i=>LIMIT+(HD(i)[0]==5?20:0),DPAR="Keep pace, the group behind is waiting.";
+/* ---------- room chat, quick stickers and voice (multiplayer only) ---------- */
+const Chat=(()=>{
+let net,L,ui,toasts,panel,bChat,bMic,stream=null,muted=false,busyMic=false,bound=null,lastList="",lastSend=0,tick=0;
+const calls=new Map(),pending=new Map(),voiceConns=new Set(),auds=new Map();let ids=[],seen=[];
+const el=(tag,cls,text,par)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;if(par)par.appendChild(e);return e};
+const open=()=>net.conns().filter(c=>c&&c.open),send=(c,m)=>{try{c&&c.open&&c.send(m)}catch(e){}};
+function show(name,color,text){const t=el("div","ct",null,toasts),b=el("b",null,name+" ",t);b.style.color=color;el("span",null,text,t);seen.push(name+": "+text);while(toasts.children.length>4)toasts.firstChild.remove();setTimeout(()=>t.remove(),6000)}
+const clean=s=>String(s==null?"":s).replace(/\s+/g," ").trim().slice(0,80);
+function relay(who,text){const m={t:"cm",name:who.name,color:who.color,text};show(m.name,m.color,text);open().forEach(c=>send(c,m))}
+function say(text){text=clean(text);if(!text||!net.active()||Date.now()-lastSend<700)return false;lastSend=Date.now();if(net.host())relay(net.me(),text);else send(net.up(),{t:"cm",text});return true}
+/* messages arriving from the other side; true means the game can ignore it */
+function data(m,c){if(!m||!m.t)return false;
+ if(m.t=="cm"){if(net.host()){const who=c&&net.who(c),text=clean(m.text);if(who&&text&&!(Date.now()-(c.chatAt||0)<500)){c.chatAt=Date.now();relay(who,text)}}else show(clean(m.name).slice(0,14),/^#[0-9a-f]{3,8}$/i.test(m.color)?m.color:"#fff",clean(m.text));return true}
+ if(m.t=="cv"){if(net.host()&&c&&net.who(c)){m.on?voiceConns.add(c):voiceConns.delete(c);hostList(true)}return true}
+ if(m.t=="cvl"){if(!net.host()&&Array.isArray(m.ids)){ids=m.ids.filter(x=>typeof x=="string").slice(0,4);apply()}return true}
+ return false}
+/* voice: the host only keeps the list of who has the mic on; audio goes directly between players */
+function hostList(force){for(const c of voiceConns)if(!c.open)voiceConns.delete(c);ids=[...voiceConns].map(c=>c.peer);if(stream&&net.peer())ids.unshift(net.peer().id);const s=ids.join();if(force||s!==lastList){lastList=s;open().forEach(c=>send(c,{t:"cvl",ids}))}apply()}
+function drop(id){const c=calls.get(id);calls.delete(id);if(c)try{c.close()}catch(e){}const a=auds.get(id);auds.delete(id);if(a){a.srcObject=null;a.remove()}}
+function hook(call){calls.set(call.peer,call);call.on("stream",s=>{let a=auds.get(call.peer);if(!a){a=el("audio",null,null,document.body);a.autoplay=true;a.setAttribute("playsinline","");auds.set(call.peer,a)}a.srcObject=s;const p=a.play();p&&p.catch(()=>{})});
+ const gone=()=>{if(calls.get(call.peer)===call)drop(call.peer)};call.on("close",gone);call.on("error",gone)}
+function apply(){const p=net.peer();if(!p)return;const me=p.id;for(const id of[...calls.keys()])if(!stream||!ids.includes(id))drop(id);
+ if(!stream||!ids.includes(me))return;
+ for(const id of ids){if(id===me||calls.has(id))continue;const w=pending.get(id);if(w){pending.delete(id);hook(w);w.answer(stream)}else if(me<id){const c=p.call(id,stream);if(c)hook(c)}}}
+function incoming(call){if(!stream)return call.close();if(ids.includes(call.peer)){hook(call);call.answer(stream)}else pending.set(call.peer,call)}
+const session=t=>{try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}};
+async function micOn(){if(busyMic||stream)return;busyMic=true;session("play-and-record");
+ try{const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});if(!net.active()){s.getTracks().forEach(t=>t.stop());session("playback")}else{stream=s;muted=false;announce(true);show("🎤","#8f8",L.on)}}
+ catch(e){session("playback");show("🎤","#f88",L.denied)}busyMic=false;paint()}
+function announce(on){if(net.host())hostList(true);else send(net.up(),{t:"cv",on})}
+function micOff(){if(!stream)return;stream.getTracks().forEach(t=>t.stop());stream=null;pending.clear();for(const id of[...calls.keys()])drop(id);if(net.active())announce(false);session("playback");paint()}
+function toggle(){if(!stream)return micOn();muted=!muted;stream.getAudioTracks().forEach(t=>t.enabled=!muted);paint()}
+function paint(){if(!ui)return;bMic.textContent=!stream?"🎙️":muted?"🔇":"🎤";bMic.className="cb"+(stream?muted?" mut":" live":"");panel.querySelector(".cx").style.display=stream?"block":"none"}
+function build(){const css=el("style",null,`#chatui{display:none;position:fixed;inset:0;pointer-events:none;z-index:60;font-family:system-ui,sans-serif}
+#chatui .cbs{position:absolute;left:8px;top:38%;display:flex;flex-direction:column;gap:8px;pointer-events:auto}#chatui .cb{width:40px;height:40px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:19px;padding:0;margin:0}#chatui .cb.live{background:#1e8e3e}#chatui .cb.mut{background:#c62828}
+#chatui .cts{position:absolute;left:8px;right:60px;bottom:calc(62% + 8px);display:flex;flex-direction:column;gap:4px;align-items:flex-start}#chatui .ct{background:#000b;color:#fff;border-radius:12px;padding:5px 10px;font-size:13px;max-width:100%;overflow-wrap:anywhere}
+#chatui .cp{display:none;position:absolute;left:8px;right:8px;bottom:78px;background:#10231a;border:1px solid #d9bd7a;border-radius:14px;padding:9px;pointer-events:auto}#chatui .cq{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#chatui .cp button{border:0;border-radius:16px;background:#f6f1e3;color:#10231a;font-size:14px;font-weight:700;padding:7px 11px;margin:0;width:auto}
+#chatui .cr{display:flex;gap:6px}#chatui input{flex:1;min-width:0;border-radius:10px;border:0;padding:8px;font-size:16px;margin:0;text-align:left;text-transform:none}#chatui .cx{display:none;margin-top:8px!important;background:#c62828!important;color:#fff!important}`,document.head);
+ ui=el("div",null,null,document.body);ui.id="chatui";toasts=el("div","cts",null,ui);const bs=el("div","cbs",null,ui);bChat=el("button","cb","💬",bs);bMic=el("button","cb","🎙️",bs);bChat.setAttribute("aria-label","Chat");bMic.setAttribute("aria-label","Voice");
+ panel=el("div","cp",null,ui);const q=el("div","cq",null,panel);L.quick.forEach(t=>el("button",null,t,q).onclick=()=>{if(say(t))panel.style.display="none"});
+ const r=el("div","cr",null,panel),inp=el("input",null,null,r),go=el("button",null,L.send,r);inp.maxLength=80;inp.placeholder=L.ph;const sub=()=>{if(say(inp.value)){inp.value="";inp.blur();panel.style.display="none"}};go.onclick=sub;
+ el("button","cx",L.leave,panel).onclick=()=>{micOff();panel.style.display="none"};
+ for(const ev of["keydown","keyup","pointerdown","pointerup","touchstart","touchend","mousedown","click"])ui.addEventListener(ev,e=>e.stopPropagation());inp.addEventListener("keydown",e=>{if(e.key=="Enter")sub()});
+ bChat.onclick=()=>{panel.style.display=panel.style.display=="block"?"none":"block"};bMic.onclick=toggle;
+ addEventListener("pointerdown",()=>auds.forEach(a=>{if(a.paused){const p=a.play();p&&p.catch(()=>{})}}),true);paint()}
+function watch(){if(!ui){if(!net.active())return;build()}
+ const on=net.active();ui.style.display=on?"block":"none";if(!on){if(stream)micOff();voiceConns.clear();ids=[];lastList="";panel.style.display="none";toasts.textContent="";return}
+ const p=net.peer();if(p!==bound){bound=p;p.on("call",c=>{if(net.peer()===p)incoming(c);else c.close()})}
+ if(net.host())hostList(++tick%6==0);else{if(stream&&++tick%6==0&&!ids.includes(p.id))announce(true);apply()}}
+return{init(n,labels){net=n;L=labels;setInterval(watch,500)},data,say,micOn,micOff,state:()=>({voice:!!stream,calls:calls.size,ids:ids.length,playing:[...auds.values()].filter(a=>a.currentTime>0&&!a.paused).length,seen})}})();
+Chat.init({active:()=>!!(peer&&peer.open&&roster.length&&(mode=="host"||(mode=="guest"&&hostConn&&hostConn.open))),host:()=>mode=="host",peer:()=>peer,conns:()=>conns,up:()=>hostConn,who:c=>c.who,me:()=>roster[myI]||me},
+ {quick:["Nice shot!","Hurry up 😄","Wkwk","GG","👏","😂","🔥"],send:"Send",ph:"Say something…",leave:"Leave voice",on:"Voice on. Tap 🎤 to mute.",denied:"Microphone is blocked. Allow it in your browser settings."});
 let live=false,holeT0=0,cdTimer=null,mode=null,peer=null,conns=[],hostConn=null,roster=[],myI=0,room="",started=false,hostHole=0,hostT0=0;
 const clockEl=document.createElement("div");clockEl.id="cl";$("wrap").appendChild(clockEl);
 const lbEl=document.createElement("div");lbEl.id="lb";$("wrap").appendChild(lbEl);
@@ -610,7 +662,7 @@ function hostRoom(){dropNet();const A="ABCDEFGHJKMNPQRSTUVWXYZ23456789";room=Arr
  p.on("open",()=>{clearTimeout(wait);if(peer===p)lobby()});p.on("disconnected",()=>{if(peer===p&&!p.destroyed)try{p.reconnect()}catch(e){}});
  p.on("error",()=>{if(peer===p&&!p.open&&!started)netFail("Cannot create the room.")});
  p.on("connection",c=>{let i=-1;c.seen=Date.now();
-  c.on("data",d=>{c.seen=Date.now();if(peer!==p||!d)return;
+  c.on("data",d=>{c.seen=Date.now();if(peer!==p||!d||Chat.data(d,c))return;
    if(d.t=="hi"&&i<0){if(started||roster.length>=4){c.send({t:"no",why:started?"That game has already started.":"The room is full (4 players)."});return}
     i=roster.length;const q=self();q.name=String(d.name||"Player").slice(0,14);q.color=COLORS.includes(d.color)&&!roster.some(o=>o.color==d.color)?d.color:COLORS.find(c=>!roster.some(o=>o.color==c));roster.push(q);c.who=q;conns.push(c);c.send({t:"you",i});toAll("room",{players:roster});sync()}
    else if(c.who){i=roster.indexOf(c.who);if(d.t=="score"&&good(d.h,0,17)&&good(d.n,1,12)){c.who.scores[d.h]=d.n;sync();check()}else if(d.t=="pos"){ghost(i,d);toAll("pos",{i,h:d.h,ball:d.ball},c)}}});
@@ -620,7 +672,7 @@ function joinRoom(code){dropNet();room=code.toUpperCase().replace(/[^A-Z0-9]/g,"
  mode="guest";const p=peer,wait=setTimeout(()=>{if(peer===p&&!roster.length)netFail("Room not found or unreachable.")},12000);
  p.on("error",()=>{if(peer===p&&!started)netFail("Room not found or unreachable.")});
  p.on("open",()=>{if(peer!==p)return;const c=hostConn=p.connect("golfdoom-"+room,{reliable:true});c.on("open",()=>{c.seen=Date.now();c.send({t:"hi",name:me.name,color:me.color})});
-  c.on("data",d=>{c.seen=Date.now();if(peer!==p||!d)return;if(d.t=="no"){clearTimeout(wait);netFail(esc(d.why))}else if(d.t=="you")myI=d.i;else if(d.t=="room"){clearTimeout(wait);roster=d.players;if(!started){if($("who"))$("who").innerHTML=who();else lobby()}}
+  c.on("data",d=>{c.seen=Date.now();if(peer!==p||!d||Chat.data(d))return;if(d.t=="no"){clearTimeout(wait);netFail(esc(d.why))}else if(d.t=="you")myI=d.i;else if(d.t=="room"){clearTimeout(wait);roster=d.players;if(!started){if($("who"))$("who").innerHTML=who();else lobby()}}
    else if(d.t=="state"){const mine=roster[myI]&&roster[myI].scores;roster=d.players;if(mine&&roster[myI])mine.forEach((s,k)=>{if(s!=null&&roster[myI].scores[k]==null)roster[myI].scores[k]=s});board();if($("fin"))$("fin").innerHTML=standings()}
    else if(d.t=="start"){roster=d.players;started=true;setRound(d.pick||PICK);go()}else if(d.t=="next")onNext(d.h);else if(d.t=="pos")ghost(d.i,d)});
   c.on("close",()=>{if(peer!==p)return;const was=started;dropNet();if(!was)netFail("The host closed the room.");else{say("Host left. You are playing on your own.");if($("cd")&&!live){$("ok").style.display="";countdown()}}})})}
