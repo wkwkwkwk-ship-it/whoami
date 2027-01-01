@@ -1169,3 +1169,5 @@ $('solo').onclick=solo;$('rank').onclick=showBoard;if(renderer)renderer.domEleme
 try{const v=+localStorage.getItem('bj-modal');if(okModal(v))$('modal').value=v}catch(e){}
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>$('modal').value=b.dataset.m);$('create').onclick=create;$('snd').onclick=()=>{mute=!mute;$('snd').textContent=mute?'🔇':'🔊'};$('enter').onclick=enter;
 addEventListener('beforeunload',e=>{if(isHost&&Object.keys(H.conns).length){e.preventDefault();e.returnValue=''}});
+/* opened from a room link: ask for a name and go straight in */
+if(!$('enter').disabled)Invite.open({title:'Blackjack Nongkrong',param:'meja',len:5,max:10,lang:'en',name:$('name').value,join:(n,c)=>{$('name').value=n;$('join').value=c;enter()}});

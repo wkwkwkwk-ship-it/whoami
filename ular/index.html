@@ -83,24 +83,30 @@ button{touch-action:manipulation;user-select:none}
  #find button{height:min(44px,8vh)!important}
  .herbs button{height:min(68px,14vh)!important}}
 @media (orientation:landscape) and (max-height:520px){#road{zoom:.65}#road~.pad button{padding:8px!important}}
+#watch{position:fixed;left:8px;right:8px;bottom:calc(80px + env(safe-area-inset-bottom));max-height:46vh;overflow:auto;display:none;z-index:2;background:#fffaf0;border:3px solid #f2b134;border-radius:20px;box-shadow:0 10px 34px #0005;max-width:520px;margin:auto;animation:wup .25s}@keyframes wup{from{transform:translateY(30px);opacity:0}}
+#wait{flex-wrap:wrap;gap:6px!important;padding:9px 10px!important}#wait span{flex:1;min-width:90px;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#wait .re{background:#ffffff22;box-shadow:none;padding:6px 7px;font-size:20px;line-height:1.1}#wait .eye{background:#f2b134}
+#wcard{position:fixed;left:8px;right:66px;top:calc(98px + env(safe-area-inset-top));display:none;gap:10px;align-items:center;background:#fffdf6;border-left:8px solid var(--c);border-radius:16px;padding:9px 12px;z-index:3;box-shadow:0 6px 20px #0003;max-width:420px;pointer-events:none}#wcard.on{display:flex;animation:wcd .35s cubic-bezier(.2,1.6,.4,1)}#wcard i{font-style:normal;font-size:34px}#wcard small{display:block;font-size:11px;font-weight:700;opacity:.65}#wcard b{font-size:15px}#wcard p{font-size:12.5px;line-height:1.35}#wcard.good{background:#effbe9}#wcard.bad{background:#fff0ec}@keyframes wcd{from{transform:translateX(-40px);opacity:0}}
+.stat{border-bottom:3px solid #f2b13466}button{background-image:linear-gradient(#ffffff2e,#fff0 55%)}.card{box-shadow:0 3px 8px #0003;transition:transform .15s}.card.open{animation:flipin .35s}@keyframes flipin{from{transform:rotateY(90deg)}}.card.pick{transform:scale(1.05)}
+@media (orientation:landscape){#watch{left:auto;right:8px;width:44%;max-height:calc(100% - 110px)}#wcard{right:auto;width:40%}}
+#hud{background:#fffdf6ee;border-radius:14px;padding:4px 6px 5px;box-shadow:0 3px 12px #0003;max-width:520px}#hud table{margin:0;font-size:12.5px;table-layout:fixed}#hud th{font-size:11px;font-weight:400;padding:0;line-height:15px}#hud td,#hud td:last-child{border:0;padding:2.5px 0;text-align:center;font-weight:700;white-space:nowrap}#hud th:first-child{width:30%}#hud th:nth-child(2){width:21%}
+#hud td:first-child{text-align:left;padding-left:6px;border-left:5px solid var(--c);overflow:hidden;text-overflow:ellipsis}#hud td:last-child{color:#c8481f}#hud s{text-decoration:none;font-size:10px;margin-left:3px}#hud tr.on td{background:#ffe9a8}#hud tr.on td:first-child{border-radius:6px 0 0 6px}#hud tr.on td:last-child{border-radius:0 6px 6px 0}#hud tr.me td:first-child{text-decoration:underline;text-underline-offset:2px}
+#hud .up{animation:sup 1.2s}#hud .dn{animation:sdn 1.2s}@keyframes sup{0%,50%{color:#138a3e;transform:scale(1.25)}}@keyframes sdn{0%,50%{color:#d32f2f;transform:scale(1.25)}}
+#map{top:calc(var(--hh,90px) + 16px + env(safe-area-inset-top))}#talkbtn{top:calc(var(--hh,90px) + 76px + env(safe-area-inset-top))}#wcard{top:calc(var(--hh,90px) + 16px + env(safe-area-inset-top))}#toast{top:calc(var(--hh,90px) + 18px + env(safe-area-inset-top))}
+#end.koper{top:41vh;background:#1f4a70f2;border-radius:24px 24px 0 0;box-shadow:0 -8px 30px #0005;padding-top:16px}.own{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.own span{background:#fffaf0;color:#23303a;text-shadow:none;border-radius:20px;padding:5px 11px;font-size:13px;font-weight:700}#end.koper .thing,#end.koper .crow,#end.koper .total,#end.koper button{text-shadow:none}#end.koper #rstage{top:72%}#end.koper .rcard{zoom:.78}
+@media (orientation:landscape){#map{top:auto}#talkbtn{top:auto}#toast{top:calc(var(--hh,90px) + 18px)}#end.koper{top:0;border-radius:0;left:auto;right:0;width:min(440px,46%);padding:12px;background:#1f4a70d9}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hud">
- <div class="stat" style="flex:1.5"><small>💰 Uang</small><b id="hU"></b></div>
- <div class="stat"><small>💛 Poin</small><b id="hP"></b></div>
- <div class="stat"><small>🧠 Otak</small><b id="hO"></b></div>
- <div class="stat"><small>🤝 Relasi</small><b id="hR"></b></div>
- <div class="stat"><small>👶 Anak</small><b id="hA"></b></div>
-</div>
-<div id="who"></div><div id="wait"></div><button id="talkbtn" aria-label="Chat">💬</button><div id="talk"><div class="thead"><b>Obrolan room</b><button id="tclose">Tutup</button></div><button id="mic">🎙️ Aktifkan suara</button><small id="vnote">Suara mati.</small><div id="msgs"></div><div id="quick"></div><form id="tform"><input id="tin" maxlength="120" placeholder="Tulis pesan" autocomplete="off"><button>Kirim</button></form></div><div id="toast"></div><div id="pop"></div><div id="end"></div>
+<div id="hud"></div>
+<div id="wait"></div><button id="talkbtn" aria-label="Chat">💬</button><div id="talk"><div class="thead"><b>Obrolan room</b><button id="tclose">Tutup</button></div><button id="mic">🎙️ Aktifkan suara</button><small id="vnote">Suara mati.</small><div id="msgs"></div><div id="quick"></div><form id="tform"><input id="tin" maxlength="120" placeholder="Tulis pesan" autocomplete="off"><button>Kirim</button></form></div><div id="toast"></div><div id="pop"></div><div id="end"></div>
 <div id="dice"></div>
 <button id="map" aria-label="Lihat peta">🗺️</button>
 <div id="bar"><button id="roll">🎲 Kocok dadu</button></div>
 <div id="sheet"></div>
 <script src="/kring/three.min.js"></script>
 <script src="/blackjack/mqtt.min.js"></script>
-<script src="/ular/game.js"></script>
+<script src="/games/invite.js"></script>
+<script src="/ular/game.js?v=2"></script>
 </body>
 </html>

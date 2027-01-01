@@ -730,3 +730,5 @@ hook("penalty",(o,a)=>{a[0]=="air"?SFX.splash():SFX.thud();return o(...a)});
 hook("launch",(o,a)=>{const r=o(...a);if(r)SFX.warp();return r});
 hook("rest",(o,a)=>{if(anim&&anim.lip)SFX.ooh();return o(...a)});
 hook("finish",(o,a)=>{SFX.cheer();return o(...a)});
+/* opened from a room link: ask for a name and go straight in */
+Invite.open({title:'Golf Doomsday',len:5,max:14,lang:'en',name:me.name=='Player'?'':me.name,join:(n,c)=>{me.name=n;try{localStorage.setItem('golfme',JSON.stringify(me))}catch(e){}joinRoom(c)}});

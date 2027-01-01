@@ -502,3 +502,5 @@ function resize(){const r=$("wrap").getBoundingClientRect();R.setSize(r.width,r.
 addEventListener("resize",resize);
 let last=performance.now();function frame(now){const dt=clamp((now-last)/1000,0,.05);last=now;if(phase!="menu")update(dt);draw(dt);requestAnimationFrame(frame)}
 money=[START,START,START,START];wins=[0,0,0,0];seats();hole=makeHole(STEP,12345);build(12345);place();$("timer").style.display="none";$("read").style.display="none";$("gauge").style.display="none";say("");hud();resize();startScreen();requestAnimationFrame(frame);
+/* opened from a room link: ask for a name and go straight in */
+Invite.open({title:'Kring Kringan',len:5,max:12,name:me.name=='Kamu'?'':me.name,join:(n,c)=>{me.name=n;joinRoom(c)}});

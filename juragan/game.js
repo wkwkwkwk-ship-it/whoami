@@ -2247,3 +2247,6 @@ $('name').value=store.get('jr_name')||'';
 $('bDemo').onclick=startDemo;$('bTry').onclick=startTry;
 const q=new URLSearchParams(location.search).get('room');if(q)$('code').value=q.slice(0,4);
 menu();
+/* opened from a room link: ask for a name and go straight in */
+Invite.open({title:'Juragan Nusantara',len:4,max:12,name:$('name').value,join:(n,c)=>{$('name').value=n;$('code').value=c;joinRoom();}});
+$('bShare').onclick=()=>Invite.share($('bShare'),{title:'Juragan Nusantara',text:'Main Juragan Nusantara bareng yuk! Kode room: '+code,code});
